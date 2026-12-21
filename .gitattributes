@@ -1,0 +1,2 @@
+# CSV 保持原始位元組（BOM、CRLF），不讓 git 轉換換行
+*.csv -text
