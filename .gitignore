@@ -1,0 +1,18 @@
+# 題目原文：Welly 招募內容，不公開
+test.txt
+
+# 交件用的私人檔案（docx、錄影、Agent 紀錄打包）不進 repo
+deliverables/
+*.docx
+*.zip
+*.mp4
+
+# 環境與系統檔
+node_modules/
+.env
+.env.*
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
