@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 從技術上禁止對外連線：connect-src 'none' 讓 fetch / XHR / WebSocket 全部失效；不載入任何外部資源 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ERP 月結 AI 交接包（POC）</title>
+<link rel="stylesheet" href="app/css/style.css">
+<script type="module" src="app/js/app.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <h1>ERP 月結 AI 交接包 <small>POC</small></h1>
+    <p class="badge" id="privacy">🔒 資料只在這個瀏覽器分頁裡處理：不上傳、不存檔、關掉分頁就消失。本網站沒有後端，也被設定成無法對外連線。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="step" id="step-upload">
+    <h2><span class="num">1</span>上傳 ERP 匯出檔（CSV）</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv,text/csv">
+      <span>把 CSV 拖到這裡，或<u>點此選擇檔案</u></span>
+    </label>
+    <p class="hint">沒有檔案？先下載 <a href="data/erp-sample.csv" download>虛構範例資料（erp-sample.csv）</a>，再上傳。範例中的公司、人名、電話全部是虛構的。</p>
+    <p class="msg" id="upload-msg" role="status"></p>
+    <button type="button" id="clear" class="ghost" hidden>清除資料</button>
+  </section>
+
+  <section class="step" id="step-report" hidden>
+    <h2><span class="num">2</span>本機月結報表 <small>（含真實名稱，只顯示在這個畫面）</small></h2>
+    <div class="cards" id="cards"></div>
+    <div class="cutoff">
+      <label for="cutoff">結帳基準日</label>
+      <input type="date" id="cutoff">
+      <span class="hint">預設為最晚單據日期所在月份的最後一天；修改後報表與交接包會重新計算，客戶代號不變。</span>
+    </div>
+    <div id="report"></div>
+  </section>
+
+  <section class="step" id="step-handoff" hidden>
+    <h2><span class="num">3</span>AI 交接包 <small>（只有代號、比率與彙總，可以貼給 AI）</small></h2>
+    <p class="msg" id="leak-msg" role="status"></p>
+    <textarea id="handoff" readonly rows="16" spellcheck="false"></textarea>
+    <div class="row">
+      <button type="button" id="copy">複製交接包</button>
+      <span class="msg" id="copy-msg" role="status"></span>
+    </div>
+    <details class="rules">
+      <summary>交接包的保護規則</summary>
+      <ul>
+        <li>客戶依統一編號合併後，以整份檔案的收入排序編為 C001、C002…；業務員編為 S01、S02…（S00＝未指定）。</li>
+        <li>不含名稱、統編、聯絡資訊、地址、單號、品號品名、數量、單價、成本、備註、單筆日期。</li>
+        <li>某客戶某月的有效筆數（出貨列 − 退貨列）少於 3：不給收入與毛利率，只標「樣本少」。</li>
+        <li>全公司金額四捨五入到萬元；逾期金額四捨五入到千元；不給每客戶毛利金額。</li>
+        <li>顯示前會自動比對原始資料：金額剛好等於某個單價或成本時，那一格改為「不提供（自檢）」；出現原始文字則整份擋下。</li>
+      </ul>
+    </details>
+  </section>
+
+  <section class="step" id="step-restore" hidden>
+    <h2><span class="num">4</span>貼回 AI 回覆，還原成真實名稱 <small>（在本機完成）</small></h2>
+    <textarea id="reply" rows="8" placeholder="把 AI 的回覆貼在這裡"></textarea>
+    <div class="row"><button type="button" id="restore">還原</button><span class="msg" id="restore-msg" role="status"></span></div>
+    <div id="restored" class="restored" aria-live="polite"></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <p>判定口徑：收入＝Σ未稅金額；成本＝Σ數量×單位成本；毛利率＝(收入−成本)÷收入（收入 ≤ 0 顯示「不適用」）。毛利異常＝較前月下降 ≥ 5 個百分點，或當月毛利率為負。逾期＝基準日時尚未收款且到期日早於基準日（收款日晚於基準日視為未收）。</p>
+  <p>這是求職實作題的概念驗證，所有範例資料皆為虛構。</p>
+</footer>
+</body>
+</html>

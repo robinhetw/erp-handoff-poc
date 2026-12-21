@@ -1,0 +1,9 @@
+{
+  "name": "erp-handoff-poc",
+  "private": true,
+  "type": "module",
+  "description": "純前端 POC：瀏覽器內清洗 ERP 匯出檔、月結報表、AI 交接包與貼回還原。無任何相依套件。",
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}
