@@ -46,3 +46,4 @@ textarea { width: 100%; font: .9rem/1.5 ui-monospace, Consolas, "Noto Sans Mono 
 mark.hit { background: #e3f0ff; color: var(--ink); padding: 0 2px; border-radius: 3px; }
 mark.unknown { background: #ffe3e0; color: var(--err); padding: 0 2px; border-radius: 3px; }
 .foot { color: var(--muted); font-size: .82rem; padding-bottom: 30px; }
+.lead { margin: 0 0 6px; font-size: 1rem; color: #fff; }
