@@ -183,7 +183,7 @@ test('還原：代號換回名稱；不存在代號標示；C0010 不誤判；HT
   const p = pipeline(csv([row({}), row({ ubn: '22222222', name: '<img src=x onerror=alert(1)>' })]));
   const r = restoreText('請C001追蹤，C002 與 S01；C0010、C999 不明', p.pseudo);
   assert.equal(r.restored, 3);
-  assert.deepEqual(r.unknown, ['C999']);
+  assert.deepEqual(r.unknown, ['C0010', 'C999']); // 長得像代號但不在對照表 → 標示不存在（盲測 V2）
   assert.ok(r.segments.some((s) => s.text === '<img src=x onerror=alert(1)>'));
   assert.ok(r.segments.some((s) => s.text.includes('C0010')));
 });
@@ -293,4 +293,47 @@ test('聚焦 V2-3 建議：格與格交界拼出原始值（地址 "1\\nC0"）�
 test('聚焦 V2-4 扣分：逾期單價 1000、1000、1002 → 顯示 3,000 ÷ 3 ＝ 1,000 → 要遮', () => {
   const p = pipeline(csv([1000, 1000, 1002].map((price) => row({ price, cost: 600, due: '2026/10/31', paid: '' }))), '2026/11/30');
   assert.equal(p.tables[3].rows[0][2].hidden, '不提供（自檢）');
+});
+
+// ---------------- 階段 3 盲測 V2 ----------------
+test('盲測 V2：常見 ERP 日期與金額格式都能解析', () => {
+  for (const d of ['20260802', '1150802', '115年8月2日', '2026年8月2日', '2026/8/2 12:00:00 AM', '2026/8/2 上午 12:00:00', '２０２６／０８／０２'.replace(/／/g, '/')]) assert.equal(fmtDate(parseDate(d)), '2026-08-02', d);
+  for (const n of ['NT$1,234', '$1,234', '1,234元', '１，２３４']) assert.equal(parseNumber(n), 1234, n);
+});
+test('盲測 V2：統編前導零被 Excel 去掉 → 補回 8 碼，仍合併為同一法人', () => {
+  const p = pipeline(csv([row({ ubn: '01234567' }), row({ ubn: '1234567' })]));
+  assert.equal(p.entities.size, 1);
+});
+test('盲測 V2：欄數不符（未加引號的逗號）→ 待處理，原因寫明欄數', () => {
+  // 2 列正常 + 1 列地址含未加引號的逗號（備註空白，所以多出的那欄是空的，最容易被靜默接受）
+  const bad = csv([row({}), row({}), row({ address: 'BAD' })]).replace('BAD', '測試市,測試路1號');
+  const c = cleanRows(parseCsv(bad));
+  assert.equal(c.pending.length, 1);
+  assert.equal(c.records.length, 2);
+  assert.match(c.pending[0].reasons[0], /欄數不符/);
+});
+test('盲測 V2：還原時大小寫、全形都能辨識；中文標點保持原樣；不在對照表的代號標示不存在', () => {
+  const p = pipeline(csv([row({})]));
+  const r = restoreText('c001，Ｃ００１；C0050。SUS304、SKU001 不是代號', p.pseudo);
+  assert.equal(r.restored, 2);
+  assert.deepEqual(r.unknown, ['C0050']); // SUS304、SKU001 不應被當成代號（聚焦 V2）
+  const out = r.segments.map((s) => s.text).join('');
+  assert.ok(out.includes('，') && out.includes('；') && out.includes('。'), '中文標點被改掉');
+});
+
+// ---------------- 階段 3 聚焦 V2 ----------------
+test('聚焦 V2：列尾多逗號、省略列尾空白欄都正常；多出的欄有內容才列待處理', () => {
+  const lines = csv([row({ note: '' }), row({ note: '' })]).split('\r\n');
+  const trail = [lines[0], ...lines.slice(1).map((l) => l + ',')].join('\r\n');
+  assert.equal(cleanRows(parseCsv(trail)).pending.length, 0, '列尾逗號');
+  const dropped = [lines[0], ...lines.slice(1).map((l) => l.replace(/,$/, ''))].join('\r\n');
+  assert.equal(cleanRows(parseCsv(dropped)).pending.length, 0, '省略列尾空白欄');
+});
+test('聚焦 V2：統編補零會列入提示', () => {
+  const c = cleanRows(parseCsv(csv([row({ ubn: '1234567' })])));
+  assert.deepEqual(c.warnings.ubnPadded.map((w) => w.to), ['01234567']);
+});
+test('聚焦 V2：提示詞不要求 AI 自行推定負責人', () => {
+  const p = pipeline(csv([row({})]));
+  assert.match(p.text, /不要自行推定負責人/);
 });

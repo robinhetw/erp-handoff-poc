@@ -57,6 +57,8 @@ export function buildPseudonyms(entities, records, rawValues, leakTexts = []) {
     byCode.set(code, { kind: 'rep', label: '（未指定業務員）' });
   }
   // 還原時辨識「長得像代號」的字串（含不存在的代號）
-  const codePattern = new RegExp(`(?<![A-Za-z0-9])(?:${cPrefix}\\d{${cw}}|${sPrefix}\\d{${rw}})(?![A-Za-z0-9])`, 'g');
+  // 還原時抓「長得像代號」的字串：只認這次實際使用的前綴（避免 SUS304、SKU001 被誤抓）、大小寫不分、2–5 位數；
+  // 不在對照表裡的（例如 C0050）會提示「交接包裡沒有」
+  const codePattern = new RegExp(`(?<![A-Za-z0-9])(?:${cPrefix}|${sPrefix})\\d{2,5}(?![A-Za-z0-9])`, 'gi');
   return { customerByUbn, repByName, byCode, codePattern, cPrefix, sPrefix };
 }

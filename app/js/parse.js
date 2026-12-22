@@ -31,25 +31,29 @@ export function toHalfWidth(v) {
     .replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xfee0))
     .replace(/[－−]/g, '-')
     .replace(/[．]/g, '.')
-    .replace(/[，]/g, ',');
+    .replace(/[，]/g, ',')
+    .replace(/[Ａ-Ｚａ-ｚ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
 }
 
 /** 數字欄位：去空白、全形轉半形、去千分位。空白回傳 null；無法辨識回傳 NaN。 */
 export function parseNumber(v) {
-  const s = toHalfWidth(v).trim().replace(/,/g, '');
+  // 去掉幣別符號與「元」（NT$1,234、$1,234、1,234元）
+  const s = toHalfWidth(v).trim().replace(/^(NT\$|NTD|\$)\s*/i, '').replace(/\s*元$/, '').replace(/,/g, '');
   if (s === '') return null;
   if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
   return Number(s);
 }
 
 /**
- * 日期欄位：支援西元 2026/07/03 與民國 115/07/03（也接受 - 或 . 分隔）。
+ * 日期欄位：支援西元 2026/07/03 與民國 115/07/03（也接受 - . 分隔、年月日、8 碼／7 碼連寫、結尾時間）。
  * 回傳 UTC 午夜的毫秒數；空白回傳 null；無法辨識回傳 NaN。
  */
 export function parseDate(v) {
   // 去掉 ERP 常附帶的時間（「2026/09/05 00:00:00」「…T00:00:00」）
-  const s = toHalfWidth(v).trim().replace(/[ T](上午|下午)?\s*\d{1,2}:\d{2}(:\d{2})?$/, '').trim();
+  let s = toHalfWidth(v).trim().replace(/[ T](上午|下午)?\s*\d{1,2}:\d{2}(:\d{2})?(\s*(AM|PM))?$/i, '').trim();
   if (s === '') return null;
+  s = s.replace(/^(\d{2,4})年(\d{1,2})月(\d{1,2})日$/, '$1/$2/$3'); // 115年8月2日、2026年8月2日
+  s = s.replace(/^(\d{3,4})(\d{2})(\d{2})$/, '$1/$2/$3'); // 20260802、1150802（民國 7 碼）
   const m = s.match(/^(\d{2,4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
   if (!m) return NaN;
   if (m[1].length === 2) return NaN; // 兩位數年份無法分辨民國或西元（26 是民國 26 年還是 2026？）→ 不猜

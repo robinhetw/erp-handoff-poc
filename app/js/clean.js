@@ -20,11 +20,22 @@ export function cleanRows(table) {
   const idx = Object.fromEntries(COLUMNS.map((c) => [c.key, header.indexOf(c.label)]));
   const records = [];
   const pending = [];
-  const warnings = { amountMismatch: [], dueMissing: [] };
+  const warnings = { amountMismatch: [], dueMissing: [], ubnPadded: [] };
 
+  // 本檔多數列的欄數（眾數），但至少等於欄名數
+  const lenCount = new Map();
+  for (const r of table.slice(1)) lenCount.set(r.length, (lenCount.get(r.length) || 0) + 1);
+  const modeLen = [...lenCount.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? header.length;
+  const normalLen = Math.max(header.length, modeLen);
   table.slice(1).forEach((cells, i) => {
     const line = i + 2; // 檔案中的列號（含欄名列）
     const raw = Object.fromEntries(COLUMNS.map((c) => [c.key, (cells[idx[c.key]] ?? '')]));
+    // Excel 會把統編前導零去掉（01234567 → 1234567）：純數字且少於 8 碼時補回 0
+    if (/^\d{5,7}$/.test(String(raw.ubn).trim())) {
+      const from = String(raw.ubn).trim();
+      raw.ubn = from.padStart(8, '0');
+      warnings.ubnPadded.push({ line: i + 2, from, to: raw.ubn }); // 本機提示：可能是 Excel 去掉前導零，也可能是少打一碼
+    }
     const t = (k) => String(raw[k]).trim();
     const rec = {
       line,
@@ -52,6 +63,9 @@ export function cleanRows(table) {
     };
 
     const reasons = [];
+    // 欄數：少欄（匯出程式省略列尾空白欄）視為空白。多欄時，若整份檔案大多數列都多一欄（列尾逗號），屬正常格式；
+    // 只有「比大多數列還多」或「多出的欄有內容」才代表這一列錯位（例如地址有未加引號的逗號），不能靜默接受
+    if (cells.length > normalLen || cells.slice(header.length).some((c) => String(c).trim() !== '')) reasons.push(`欄數不符（${cells.length} 欄，本檔一般為 ${normalLen} 欄；可能有未加引號的逗號，欄位已錯位）`);
     if (rec.ubn === '') reasons.push('統編空白，無法合併法人');
     if (rec.date === null) reasons.push('單據日期空白');
     else if (Number.isNaN(rec.date)) reasons.push('單據日期無法辨識');

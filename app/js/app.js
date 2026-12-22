@@ -125,6 +125,7 @@ function refresh() {
   const soon = Date.now() + 62 * 86400000;
   const future = cleaned.records.filter((r) => r.date > soon);
   if (future.length) notes.push(['日期可疑', `${future.length} 列單據日期晚於今天兩個月以上（可能是年份打錯，例如 2062），會影響預設結帳基準日：列 ${future.map((r) => r.line).join('、')}。`]);
+  if (cleaned.warnings.ubnPadded.length) notes.push(['統編補零', `${cleaned.warnings.ubnPadded.length} 列統編不足 8 碼，已在左邊補 0（可能是 Excel 去掉前導零，也可能是少打一碼，請抽查）：${cleaned.warnings.ubnPadded.slice(0, 10).map((w) => `列 ${w.line}「${w.from}」→「${w.to}」`).join('、')}${cleaned.warnings.ubnPadded.length > 10 ? '…' : ''}。`]);
   if (cleaned.warnings.dueMissing.length) notes.push(['到期日空白或無法辨識', `${cleaned.warnings.dueMissing.length} 列沒有帳款到期日，無法判定逾期：列 ${cleaned.warnings.dueMissing.map((r) => r.line).join('、')}。`]);
   parts.push(block('資料品質提示', null, table(['類型', '說明'], notes)));
 
@@ -181,9 +182,9 @@ $('restore').addEventListener('click', () => {
   if (!state) return;
   const { segments, restored, unknown } = restoreText($('reply').value, state.pseudo);
   $('restored').replaceChildren(...segments.map((s) => (s.code
-    ? el('mark', { class: s.unknown ? 'unknown' : 'hit', title: s.unknown ? `${s.code}：交接包裡沒有這個代號` : s.code, text: s.unknown ? `${s.code}（⚠ 不存在）` : s.text })
+    ? el('mark', { class: s.unknown ? 'unknown' : 'hit', title: s.unknown ? `${s.code}：交接包裡沒有這個代號` : s.code, text: s.unknown ? `${s.code}（⚠ 交接包沒有此代號）` : s.text })
     : document.createTextNode(s.text))));
   const m = $('restore-msg');
   m.className = unknown.length ? 'msg warn' : 'msg ok';
-  m.textContent = `還原 ${restored} 處代號。${unknown.length ? `⚠ AI 回覆提到交接包裡沒有的代號：${unknown.join('、')}，可能是 AI 編造的，請勿採信。` : ''}`;
+  m.textContent = `還原 ${restored} 處代號。${unknown.length ? `⚠ AI 回覆裡有交接包沒有的代號：${unknown.join('、')}。請確認是 AI 編造的代號，還是其他編號（例如型號）。` : ''}`;
 });

@@ -209,7 +209,8 @@ exports.run = async (ctx) => {
   ctx.check('未稅金額全部為整數元', rows.every((r) => Number.isInteger(num(r[16]))));
   ctx.check('帳款到期日全部是月底（月結 N 天）', rows.every((r) => { const d = new Date(toD(r[17])); return new Date(d.getTime() + 86400000).getUTCDate() === 1; }));
 
-  ctx.pending('README 註明虛構資料', 'README 在網站階段撰寫');
-  ctx.pending('四個異常依完整口徑能被網站抓出', '待網站與獨立驗算腳本完成（階段 4）');
+  const readme = ctx.exists('README.md') ? ctx.read('README.md') : '';
+  ctx.check('README 註明虛構資料', /所有資料皆為虛構/.test(readme) && /\.example/.test(readme));
+  ctx.pending('四個異常依完整口徑能被網站抓出', '由階段 3 盲測（stage3-blind）以答案檔逐項比對；A4 大額退貨不在必要報表清單（第 3 輪 V2 建議已記錄）');
   ctx.pending('Excel 實際開啟顯示（前導零）', '需使用者目視確認');
 };
