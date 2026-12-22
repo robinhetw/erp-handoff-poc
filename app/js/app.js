@@ -56,8 +56,10 @@ async function onFile(file) {
   const entities = buildEntities(cleaned.records);
   const allRows = [...cleaned.records, ...cleaned.pending.map((p) => p.rec)];
   const rawValues = [...new Set(allRows.flatMap((r) => Object.values(r.raw).map((v) => String(v).trim())))];
-  const pseudo = buildPseudonyms(entities, cleaned.records, rawValues);
   const raw = collectRawValues(cleaned.records, cleaned.pending);
+  let pseudo;
+  try { pseudo = buildPseudonyms(entities, cleaned.records, rawValues, raw.texts); }
+  catch (e) { msg.textContent = e.message; msg.classList.add('err'); reset(false); return; }
   state = { cleaned, entities, pseudo, raw, cutoff: defaultCutoff(cleaned.records, cleaned.pending) };
   msg.textContent = `已讀取 ${file.name}：${cleaned.records.length + cleaned.pending.length} 列明細。`;
   msg.classList.add('ok');
@@ -120,7 +122,10 @@ function refresh() {
   for (const r of cleaned.records) { if (!r.code) continue; const s = codeMap.get(r.code) || new Set(); s.add(r.ubn); codeMap.set(r.code, s); }
   for (const [c, s] of codeMap) if (s.size > 1) notes.push(['代號衝突', `ERP 客戶代號「${c}」對到 ${s.size} 個統編，已依統編分開計算。`]);
   if (cleaned.warnings.amountMismatch.length) notes.push(['金額不一致', `${cleaned.warnings.amountMismatch.length} 列的 數量×單價 與未稅金額不符（收入以未稅金額為準）：列 ${cleaned.warnings.amountMismatch.map((r) => r.line).join('、')}。`]);
-  if (cleaned.warnings.dueMissing.length) notes.push(['到期日缺漏', `${cleaned.warnings.dueMissing.length} 列沒有帳款到期日，無法判定逾期：列 ${cleaned.warnings.dueMissing.map((r) => r.line).join('、')}。`]);
+  const soon = Date.now() + 62 * 86400000;
+  const future = cleaned.records.filter((r) => r.date > soon);
+  if (future.length) notes.push(['日期可疑', `${future.length} 列單據日期晚於今天兩個月以上（可能是年份打錯，例如 2062），會影響預設結帳基準日：列 ${future.map((r) => r.line).join('、')}。`]);
+  if (cleaned.warnings.dueMissing.length) notes.push(['到期日空白或無法辨識', `${cleaned.warnings.dueMissing.length} 列沒有帳款到期日，無法判定逾期：列 ${cleaned.warnings.dueMissing.map((r) => r.line).join('、')}。`]);
   parts.push(block('資料品質提示', null, table(['類型', '說明'], notes)));
 
   // 客戶逐月（摺疊）

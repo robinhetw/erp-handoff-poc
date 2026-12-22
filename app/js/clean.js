@@ -59,6 +59,7 @@ export function cleanRows(table) {
     if (rec.amount === null || Number.isNaN(rec.amount)) reasons.push('未稅金額空白或無法辨識');
     if (rec.cost === null || Number.isNaN(rec.cost)) reasons.push('單位成本空白或無法辨識');
     if (Number.isNaN(rec.priceRaw)) reasons.push('單價無法辨識');
+    if (Number.isNaN(rec.paid)) reasons.push('收款日期無法辨識（不猜是否已收）');
 
     // 單價：有值用單價；空白用 未稅金額÷數量 回推；數量為零無法回推
     rec.price = null;
@@ -75,7 +76,6 @@ export function cleanRows(table) {
 
     if (rec.priceSource === 'field' && Math.abs(rec.qty * rec.price - rec.amount) > 0.5) warnings.amountMismatch.push(rec);
     if (rec.due === null || Number.isNaN(rec.due)) { rec.due = null; warnings.dueMissing.push(rec); }
-    if (Number.isNaN(rec.paid)) rec.paid = null; // 收款日期無法辨識 → 視為未收（保守）
     records.push(rec);
   });
 

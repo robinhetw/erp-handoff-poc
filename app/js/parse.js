@@ -47,14 +47,17 @@ export function parseNumber(v) {
  * 回傳 UTC 午夜的毫秒數；空白回傳 null；無法辨識回傳 NaN。
  */
 export function parseDate(v) {
-  const s = toHalfWidth(v).trim();
+  // 去掉 ERP 常附帶的時間（「2026/09/05 00:00:00」「…T00:00:00」）
+  const s = toHalfWidth(v).trim().replace(/[ T](上午|下午)?\s*\d{1,2}:\d{2}(:\d{2})?$/, '').trim();
   if (s === '') return null;
   const m = s.match(/^(\d{2,4})[/.-](\d{1,2})[/.-](\d{1,2})$/);
   if (!m) return NaN;
+  if (m[1].length === 2) return NaN; // 兩位數年份無法分辨民國或西元（26 是民國 26 年還是 2026？）→ 不猜
   let y = Number(m[1]);
   const mo = Number(m[2]);
   const d = Number(m[3]);
-  if (y < 1911) y += 1911; // 民國年
+  if (m[1].length === 3) y += 1911; // 三位數＝民國年
+  if (y < 1990 || y > 2100) return NaN; // 1899 這類 Excel 預設值或打錯的年份 → 無法辨識，不猜
   const t = Date.UTC(y, mo - 1, d);
   const dt = new Date(t);
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return NaN;

@@ -33,8 +33,8 @@ function pipeline(text, cutoffStr) {
   const entities = buildEntities(cleaned.records);
   const allRows = [...cleaned.records, ...cleaned.pending.map((p) => p.rec)];
   const rawValues = [...new Set(allRows.flatMap((r) => Object.values(r.raw).map((v) => String(v).trim())))];
-  const pseudo = buildPseudonyms(entities, cleaned.records, rawValues);
   const raw = collectRawValues(cleaned.records, cleaned.pending);
+  const pseudo = buildPseudonyms(entities, cleaned.records, rawValues, raw.texts);
   const tables = buildHandoffTables(report, pseudo, cleaned.pending);
   const lc = leakCheck(tables, raw);
   const text2 = renderHandoff(tables, report);
@@ -141,15 +141,17 @@ test('第 3 輪 V2 扣分：+1、+1、−1 退貨抵銷 → 有效筆數 1，屬
 test('聚焦 V2 反例：精確收入 + 毛利率推回單位成本 600 → 隱含值檢查隱藏', () => {
   const p = pipeline(csv([
     row({ qty: 1, price: 850, cost: 600 }),
-    row({ qty: 5, price: 40, cost: 30 }), row({ qty: 5, price: 40, cost: 30 }), row({ qty: 5, price: 40, cost: 30 }),
+    // 單價用 41（不用 40）：收入 895 無法被整除成任何單價，確保這個測試走的是「隱含值檢查」而不是除法檢查
+    row({ qty: 5, price: 41, cost: 30 }), row({ qty: 5, price: 41, cost: 30 }), row({ qty: 5, price: 41, cost: 30 }),
     row({ qty: -15, price: 38, cost: 30 }),
   ]));
   const r = custRow(p, '11111111', '2026-10');
-  assert.equal(r.meta.rev, 880);
+  assert.equal(r.meta.rev, 895);
   assert.equal(r[2].hidden, '不提供（自檢）');
   assert.equal(r[3].hidden, '不提供（自檢）');
   assert.ok(p.lc.impliedHidden >= 1);
-  assert.ok(!p.text.includes('880 元'));
+  assert.ok(!p.text.includes('895 元'));
+  assert.equal(p.lc.moneyHidden, 0, '測試前提：不是被除法檢查先遮掉');
 });
 test('取整擋不住整千單價：逾期只有 1 列且單價 12,000 → 少於 3 列不給金額', () => {
   const p = pipeline(csv([row({ price: 12000, cost: 9000, due: '2026/10/31', paid: '' })]), '2026/11/30');
@@ -205,4 +207,90 @@ test('範例資料：交接包不含任何原始識別資訊、外洩自檢通�
   }
   assert.equal(p.report.flags.length, 11);
   assert.equal(p.report.belowCost.length, 13);
+});
+
+// ---------------- 網站階段 V2 反例 ----------------
+test('網站 V2 門檻：合計 12,344.7 顯示成 12,345＝單價 → 必須遮掉', () => {
+  // 3 列都是出貨（有效筆數 3，不會被小樣本規則先擋掉）：12,345 + 0.3 + 0.1 = 12,345.4 → 顯示 12,345
+  const p = pipeline(csv([row({ date: '2026/09/05', price: 12345, cost: 10000 }), row({ date: '2026/09/06', price: 0.3, cost: 0.2 }), row({ date: '2026/09/07', price: 0.1, cost: 0.05 })]));
+  const r = custRow(p, '11111111', '2026-09');
+  assert.equal(r.meta.small, false, '測試前提：不是小樣本');
+  assert.ok(!/(^|\D)12,345 元/.test(p.text), '交接包出現單價原值 12,345 元');
+  assert.equal(r[2].hidden, '不提供（自檢）');
+});
+test('網站 V2 扣分：備註「延至 2026-09 補單」「折讓 0.0%」不會擋下整份交接包', () => {
+  const p = pipeline(csv([row({ date: '2026/09/05', note: '延至 2026-09 補單' }), row({ date: '2026/09/06', note: '折讓 0.0%' }), row({ date: '2026/09/07' })]));
+  assert.equal(p.lc.blocked, false);
+});
+test('網站 V2 扣分：收款日期無法辨識 → 待處理，不靜默算成逾期', () => {
+  const c = cleanRows(parseCsv(csv([row({ paid: '已收', due: '2026/10/31' }), row({ paid: '2026/9/31', due: '2026/10/31' })])));
+  assert.equal(c.records.length, 0);
+  assert.equal(c.pending.length, 2);
+  assert.match(c.pending[0].reasons.join(), /收款日期無法辨識/);
+});
+test('網站 V2 建議：兩位數年份 26/09/05 → 待處理，不當成 1937 年', () => {
+  const c = cleanRows(parseCsv(csv([row({ date: '26/09/05' })])));
+  assert.equal(c.pending.length, 1);
+  assert.equal(fmtDate(parseDate('115/09/05')), '2026-09-05');
+});
+test('網站 V2 建議：前綴大量衝突仍能產生代號；真的全衝突時丟出可讀錯誤', () => {
+  const p = pipeline(csv([row({ code: 'C001', note: '' }), row({ ubn: '22222222', name: '測試乙', code: 'CX001' }), row({ ubn: '33333333', name: '測試丙', code: 'CY001' })]));
+  assert.equal(p.pseudo.cPrefix, 'CZ');
+  const ents = new Map([['1', { ubn: '1', totalRevenue: 1, displayName: 'x' }]]);
+  // 構造一個包含所有候選客戶代號的原始值 → 每個前綴都衝突
+  const L = 'XYZQWJKVHG';
+  const all = ['C', ...[...L].map((x) => 'C' + x), ...[...L].flatMap((x) => [...L].map((y) => 'C' + x + y))].map((pf) => pf + '001').join('|');
+  assert.throws(() => buildPseudonyms(ents, [], [all]), /無法安全產生代號/);
+});
+
+// ---------------- 網站聚焦 V2 反例 ----------------
+test('聚焦 V2 扣分：收入 2,811 ÷ 低於成本 3 筆 ＝ 單價 937 → 收入與虧損都要遮', () => {
+  const p = pipeline(csv([1, 2, 3].map(() => row({ ubn: '22222222', name: '測試乙', qty: 1, price: 937, cost: 1013, rep: '測試業務乙' }))));
+  assert.ok(!p.text.includes('2,811 元'), '收入 2,811 可被 ÷3 還原單價');
+  assert.ok(!p.text.includes('228 元'), '虧損 228 可被 ÷3 還原單位虧損 76');
+});
+test('聚焦 V2 扣分：客戶代號 C001 ＋ 品號 X001 → 前綴不可選 CX（CX001 含 X001），交接包不被擋', () => {
+  const p = pipeline(csv([row({ code: 'C001', sku: 'X001' }), row({ code: 'C001', sku: 'X001' }), row({ code: 'C001', sku: 'X001' })]));
+  assert.notEqual(p.pseudo.cPrefix, 'CX');
+  assert.equal(p.lc.blocked, false);
+});
+test('聚焦 V2 建議：日期帶時間可解析；1899 年視為無法辨識；全公司不顯示 -0 元', () => {
+  assert.equal(fmtDate(parseDate('2026/09/05 00:00:00')), '2026-09-05');
+  assert.equal(fmtDate(parseDate('2026-09-05T00:00:00')), '2026-09-05');
+  assert.ok(Number.isNaN(parseDate('1899/12/31')));
+  const p = pipeline(csv([row({ qty: 1 }), row({ qty: -1 })]));
+  assert.ok(!p.text.includes('-0 元'));
+});
+
+// ---------------- 網站聚焦 V2 第 2 輪 ----------------
+test('聚焦 V2-2 扣分：備註片段 X001 ＋ 客戶代號 C001 → 前綴不可選 CX，交接包不被擋', () => {
+  const p = pipeline(csv([row({ code: 'C001' }), row({ code: 'C001', note: '改用 X001 料號' }), row({ code: 'C001' })]));
+  assert.notEqual(p.pseudo.cPrefix, 'CX');
+  assert.equal(p.lc.blocked, false);
+});
+test('聚焦 V2-2 建議：取整到萬元／千元的金額不做除法檢查', () => {
+  // 單價 1,000 的整數價格：全公司收入取整到萬元後不應被遮
+  // 收入 31,234 取整成 30,000（不等於原值）→ 不做除法檢查；若取整後剛好等於原值則照樣檢查（見 V2-3）
+  const p = pipeline(csv([...[1, 2, 3].map(() => row({ qty: 10, price: 1000, cost: 700 })), row({ price: 1234, cost: 900 })]));
+  assert.equal(Math.round(p.report.total['2026-10'].rev), 31234, '測試前提');
+  assert.ok(!p.tables[0].rows[0][1].hidden, '全公司收入被誤遮');
+});
+
+// ---------------- 網站聚焦 V2 第 3 輪 ----------------
+test('聚焦 V2-3 扣分：逾期 3,000（取整後仍等於原值）÷ 3 筆 ＝ 單價 1,000 → 要遮', () => {
+  const p = pipeline(csv([
+    ...[1, 2, 3].map(() => row({ price: 1000, cost: 600, due: '2026/10/31', paid: '' })),
+    ...[1, 2, 3].map(() => row({ date: '2026/11/05', price: 777, cost: 500 })),
+  ]), '2026/11/30');
+  assert.equal(p.tables[3].rows[0][2].hidden, '不提供（自檢）');
+});
+test('聚焦 V2-3 建議：格與格交界拼出原始值（地址 "1\\nC0"）不會誤擋', () => {
+  const p = pipeline(csv([row({ address: '1\nC0' }), row({ ubn: '22222222', name: '測試乙' })]));
+  assert.equal(p.lc.blocked, false);
+});
+
+// ---------------- 網站聚焦 V2 第 4 輪 ----------------
+test('聚焦 V2-4 扣分：逾期單價 1000、1000、1002 → 顯示 3,000 ÷ 3 ＝ 1,000 → 要遮', () => {
+  const p = pipeline(csv([1000, 1000, 1002].map((price) => row({ price, cost: 600, due: '2026/10/31', paid: '' }))), '2026/11/30');
+  assert.equal(p.tables[3].rows[0][2].hidden, '不提供（自檢）');
 });

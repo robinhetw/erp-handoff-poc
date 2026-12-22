@@ -4,7 +4,7 @@ import { fmtDate } from './parse.js';
 
 const HIDE = '樣本少，不提供';
 const SELF_HIDE = '不提供（自檢）';
-const fmtMoney = (n) => `${Math.round(n).toLocaleString('en-US')} 元`;
+const fmtMoney = (n) => `${(Math.round(n) || 0).toLocaleString('en-US')} 元`; // || 0 避免顯示「-0 元」
 const fmtPct = (m) => (m === null ? '不適用' : `${(m * 100).toFixed(1)}%`);
 const fmtPp = (pp) => (pp === null ? '—' : Math.abs(pp) < 0.05 ? '0.0' : `${pp > 0 ? '+' : '−'}${Math.abs(pp).toFixed(1)}`);
 const roundTo = (n, unit) => Math.round(n / unit) * unit;
@@ -13,7 +13,7 @@ const roundTo = (n, unit) => Math.round(n / unit) * unit;
 const C = {
   code: (v) => ({ t: 'code', v }),
   month: (v) => ({ t: 'month', v }),
-  money: (v) => ({ t: 'money', v }),
+  money: (v, exact = null) => ({ t: 'money', v, exact }), // exact：取整前的原值（只有取整欄位才有）
   pct: (v) => ({ t: 'pct', v }),
   pp: (v) => ({ t: 'pp', v }),
   count: (v) => ({ t: 'count', v }),
@@ -51,7 +51,7 @@ export function buildHandoffTables(report, pseudo, pendingList) {
     head: ['月份', '收入', '毛利', '毛利率'],
     rows: months.map((k) => {
       const t = total[k];
-      return [C.month(k), C.money(roundTo(t.rev, RULES.totalRound)), C.money(roundTo(t.rev - t.cost, RULES.totalRound)), C.pct(t.margin)];
+      return [C.month(k), C.money(roundTo(t.rev, RULES.totalRound), t.rev), C.money(roundTo(t.rev - t.cost, RULES.totalRound), t.rev - t.cost), C.pct(t.margin)];
     }),
   });
 
@@ -86,7 +86,7 @@ export function buildHandoffTables(report, pseudo, pendingList) {
     title: '逾期清單（筆數以訂單計；金額四捨五入到千元）',
     head: ['客戶代號', '逾期筆數（訂單）', '逾期金額', '最長逾期天數'],
     rows: [...overdue.values()].sort((a, b) => b.amount - a.amount).map((o) => {
-      const amt = C.money(roundTo(o.amount, RULES.overdueRound));
+      const amt = C.money(roundTo(o.amount, RULES.overdueRound), o.amount);
       if (o.lines < RULES.minSample) amt.hidden = HIDE;
       return [C.code(code(o.ubn)), C.count(o.orders.size), amt, C.days(o.maxDays)];
     }),
@@ -135,8 +135,12 @@ export function collectRawValues(records, pendingList) {
       const v = String(r.raw[k] ?? '').trim();
       if (v.length >= 4 && !/^\d{1,6}$/.test(v)) texts.add(v);
     }
-    for (const frag of String(r.note || '').split(/[\s,，。；;、：:!！?？()（）「」"'\n\r]+/)) if (frag.trim().length >= 4) notes.add(frag.trim());
-    for (const v of [r.priceRaw, r.price, r.cost]) {
+    for (const frag of String(r.note || '').split(/[\s,，。；;、：:!！?？()（）「」"'\n\r]+/)) {
+      const f = frag.trim();
+      if (f.length >= 4 && !/^[\d\s.,:/%\-年月日]+$/.test(f)) notes.add(f); // 純數字／日期／百分比片段不比對
+    }
+    const unitLoss = typeof r.price === 'number' && typeof r.cost === 'number' ? r.cost - r.price : null; // 業務員虧損÷筆數 可能等於它
+    for (const v of [r.priceRaw, r.price, r.cost, unitLoss]) {
       if (typeof v === 'number' && Number.isFinite(v) && v > 0) { prices.add(v); prices.add(Math.round(v)); }
     }
   }
@@ -150,6 +154,14 @@ export function collectRawValues(records, pendingList) {
 export function leakCheck(tables, raw) {
   const priceSet = new Set(raw.prices.map((p) => Math.round(p * 100)));
   const isPrice = (n) => priceSet.has(Math.round(n * 100));
+  // 除法反推：交接包另有筆數欄（低於成本筆數、逾期訂單數…），金額 ÷ 筆數 若剛好整除成某個單價／成本／單位虧損，就可能還原原值
+  // （聚焦 V2：收入 2,811 ÷ 低於成本 3 筆 ＝ 單價 937）。檢查 ÷2 到 ÷50 的整除結果。
+  const dividesBy = (v, n) => { const cents = Math.abs(v) * 100; return cents % n === 0 && priceSet.has(cents / n); };
+  const dividesToPrice = (v) => {
+    const cents = Math.abs(v) * 100;
+    for (let n = 2; n <= 50; n++) if (cents % n === 0 && priceSet.has(cents / n)) return true;
+    return false;
+  };
   let moneyHidden = 0;
   let impliedHidden = 0;
 
@@ -157,12 +169,19 @@ export function leakCheck(tables, raw) {
     for (const row of tb.rows) {
       // 1. 顯示出來的金額：數值相等比對
       for (const c of row) {
-        if (c.t === 'money' && !c.hidden && isPrice(c.v)) { c.hidden = SELF_HIDE; moneyHidden++; }
+        // 比對「實際顯示的數字」（取整到元之後），也比對原值（V2：12,344.7 顯示成 12,345 剛好等於單價）
+        if (c.t !== 'money' || c.hidden) continue;
+        // 未取整的金額：÷2 到 ÷50 都檢查。取整欄位（萬元／千元）：只除以「同一列顯示的筆數」——讀者只能拿看得到的數字去除
+        // （聚焦 V2 第 4 輪：1000、1000、1002 三列 → 顯示 3,000 ÷ 3 筆 ＝ 1,000）
+        const shownCount = row.find((x) => x.t === 'count' && !x.hidden);
+        const leaks = isPrice(Math.round(c.v)) || isPrice(c.v)
+          || (c.exact === null ? dividesToPrice(Math.round(c.v)) : (shownCount && shownCount.v > 1 && dividesBy(Math.round(c.v), shownCount.v)));
+        if (leaks) { c.hidden = SELF_HIDE; moneyHidden++; }
       }
       // 2. 隱含值：收入 ×（1 − 毛利率）≈ 成本、收入 × 毛利率 ≈ 毛利。
       //    毛利率顯示到 0.1%，所以推算值的誤差範圍是 收入 × 0.05%；只有誤差範圍 ≤ 1 元時才可能「精確還原」。
       if (row.meta && !row.meta.small && row.meta.margin !== null && !row[2].hidden) {
-        const rev = row.meta.rev;
+        const rev = Math.round(row.meta.rev); // 以顯示值推算
         const m = Math.round(row.meta.margin * 1000) / 1000;
         const hw = rev * 0.0005 + 0.5;
         if (hw <= 1.5) {
@@ -176,9 +195,11 @@ export function leakCheck(tables, raw) {
     }
   }
 
-  // 3. 文字值：只比對資料格（代號、月份、數字、判定），不比對固定標題與提示詞
-  const dataText = tables.flatMap((tb) => tb.rows.flatMap((row) => row.filter((c) => c.t !== 'label').map(show))).join('\n');
-  const textHits = raw.texts.filter((v) => dataText.includes(v)).length;
+  // 3. 文字值：只比對「會放文字的資料格」＝代號格。月份、數字、判定格的格式由程式固定，不可能含原始文字；
+  //    比對它們只會誤擋（V2：備註「延至 2026-09 補單」撞到月份 2026-09）
+  // 逐格比對（不把各格串起來，避免格與格的交界拼出原始值而誤擋）
+  const codeCells = tables.flatMap((tb) => tb.rows.flatMap((row) => row.filter((c) => c.t === 'code').map(show)));
+  const textHits = raw.texts.filter((v) => codeCells.some((cell) => cell.includes(v))).length;
   return { blocked: textHits > 0, textHits, moneyHidden, impliedHidden };
 }
 
