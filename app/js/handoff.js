@@ -48,10 +48,15 @@ export function buildHandoffTables(report, pseudo, pendingList) {
 
   tables.push({
     title: '全公司逐月（金額四捨五入到萬元）',
-    head: ['月份', '收入', '毛利', '毛利率'],
-    rows: months.map((k) => {
+    head: ['月份', '收入', '毛利', '毛利率', '較前月（百分點）'],
+    // 較前月：只是比率差、不涉及金額；給 AI 現成數字，避免它自行相減（ChatGPT 實測時自行算出「提升 1.2 個百分點」）
+    rows: months.map((k, i) => {
       const t = total[k];
-      return [C.month(k), C.money(roundTo(t.rev, RULES.totalRound), t.rev), C.money(roundTo(t.rev - t.cost, RULES.totalRound), t.rev - t.cost), C.pct(t.margin)];
+      const prev = i > 0 ? total[months[i - 1]] : null;
+      // 用顯示到小數一位的毛利率相減，讓讀者自己驗算得到同一個數字（25.5% → 24.6% 顯示 −0.9，不會出現 −0.8）
+      const r1 = (m) => Math.round(m * 1000) / 10;
+      const pp = prev && t.margin !== null && prev.margin !== null ? r1(t.margin) - r1(prev.margin) : null;
+      return [C.month(k), C.money(roundTo(t.rev, RULES.totalRound), t.rev), C.money(roundTo(t.rev - t.cost, RULES.totalRound), t.rev - t.cost), C.pct(t.margin), C.pp(pp)];
     }),
   });
 

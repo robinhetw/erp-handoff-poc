@@ -347,3 +347,12 @@ test('Claude.ai 實測：低於成本、逾期、毛利異常都有筆數合計�
   assert.match(p.text, /\n合計 \| — \| 11 筆\n/, '毛利異常 11 筆');
   assert.match(p.text, /\n合計 \| \d+ \| 不提供合計 \| —\n/, '逾期合計只有訂單數');
 });
+
+test('ChatGPT 實測：全公司逐月有「較前月（百分點）」欄，AI 不必自行相減', () => {
+  const text = fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8');
+  const p = pipeline(text);
+  assert.match(p.text, /月份 \| 收入 \| 毛利 \| 毛利率 \| 較前月（百分點）/);
+  assert.match(p.text, /\n2026-08 \| 1,340,000 元 \| 340,000 元 \| 25\.5% \| —\n/);
+  assert.match(p.text, /\n2026-09 \| 1,410,000 元 \| 350,000 元 \| 24\.6% \| −0\.9\n/, '與顯示的毛利率相減一致');
+  assert.match(p.text, /\n2026-11 \| 1,370,000 元 \| 320,000 元 \| 23\.6% \| \+1\.2\n/);
+});
