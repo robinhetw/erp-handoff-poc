@@ -337,3 +337,13 @@ test('聚焦 V2：提示詞不要求 AI 自行推定負責人', () => {
   const p = pipeline(csv([row({})]));
   assert.match(p.text, /不要自行推定負責人/);
 });
+
+// ---------------- Claude.ai 實測 ----------------
+test('Claude.ai 實測：低於成本、逾期、毛利異常都有筆數合計，且合計列不含金額', () => {
+  const text = fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8');
+  const p = pipeline(text);
+  assert.match(p.text, /\n合計 \| 13\n/, '低於成本依客戶合計 13');
+  assert.match(p.text, /\n合計 \| 13 \| 不提供合計\n/, '依業務員合計 13，不給虧損合計');
+  assert.match(p.text, /\n合計 \| — \| 11 筆\n/, '毛利異常 11 筆');
+  assert.match(p.text, /\n合計 \| \d+ \| 不提供合計 \| —\n/, '逾期合計只有訂單數');
+});

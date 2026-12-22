@@ -114,6 +114,15 @@ export function buildHandoffTables(report, pseudo, pendingList) {
     }),
   });
 
+  // 合計列：只放筆數（計數不涉及金額，不會洩露價格），讓 AI 不必自行加總（Claude.ai 實測時自行加總出「13 筆」）。
+  // 金額不給合計：逾期與虧損的合計減掉看得到的各列，就能算回被隱藏的小樣本金額。
+  const T = (...cells) => cells;
+  const sum = (rows, col) => rows.reduce((n, r) => n + (r[col].t === 'count' ? r[col].v : 0), 0);
+  tables[2].rows.push(T(C.label('合計'), C.label('—'), C.label(`${tables[2].rows.length} 筆`)));
+  tables[3].rows.push(T(C.label('合計'), C.count(sum(tables[3].rows, 1)), C.label('不提供合計'), C.label('—')));
+  tables[4].rows.push(T(C.label('合計'), C.count(sum(tables[4].rows, 1))));
+  tables[5].rows.push(T(C.label('合計'), C.count(sum(tables[5].rows, 1)), C.label('不提供合計')));
+
   const reasonCount = new Map();
   for (const p of pendingList) reasonCount.set(p.reasons[0], (reasonCount.get(p.reasons[0]) || 0) + 1);
   tables.push({
