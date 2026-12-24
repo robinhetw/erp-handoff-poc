@@ -29,4 +29,4 @@
   我的旗標 53739902|2025-12 較前月下滑 39.21pp POC 有
   我的旗標 94699921|2026-02 收入為零 POC 無
   我的旗標 98948137|2026-02 較前月下滑 14.91pp POC 有
-外洩自檢 {"blocked":false,"textHits":0,"moneyHidden":1,"impliedHidden":0}
+外洩自檢 {"blocked":false,"textHits":0,"moneyHidden":0,"impliedHidden":0}
