@@ -566,3 +566,41 @@ test('業務員虧損：單位虧損 1,637 元（高於千元）→ 取整單位
   assert.equal(Math.round(r[2].exact), 34377);
   assert.equal(show(r[2]), '30,000 元');
 });
+
+test('V2 第 6 輪：未稅金額 ≠ 數量×單價（每單位實際 10,800、單價欄 900）→ 取整單位依實際每單位金額到十萬', () => {
+  const p = pipeline(csv([1, 2, 3].map((i) => row({ date: `2026/08/0${i}`, qty: 5, price: 900, cost: 700, amount: 54000 }))));
+  const r = custRow(p, '11111111', '2026-08');
+  assert.equal(Math.round(r[2].exact), 162000);
+  assert.equal(show(r[2]), '200,000 元');
+});
+
+test('取整單位：單位成本高於單價、全公司毛利也套用；lineUnit 取絕對值', async () => {
+  const { lineUnit } = await import('../js/calc.js');
+  assert.equal(lineUnit({ price: -15000, cost: -100, qty: -1, amount: 15000 }), 15000);
+  assert.equal(lineUnit({ price: 500, cost: 15000, qty: 3, amount: 1500 }), 15000);
+  assert.equal(lineUnit({ price: 0, cost: 0, qty: 0, amount: 8000 }), 8000);
+  const p = pipeline(csv([1, 2, 3].map((i) => row({ date: `2026/08/0${i}`, qty: 7, price: 25000, cost: 18000 }))));
+  const tot = p.tables[0].rows.find((x) => x[0].v === '2026-08');
+  assert.equal(Math.round(tot[1].v) % 100000, 0, '全公司收入到十萬');
+  assert.ok(tot[2].t !== 'money' || Math.round(tot[2].v) % 100000 === 0, '全公司毛利到十萬：' + show(tot[2]));
+  const q = pipeline(csv([1, 2, 3].map((i) => row({ date: `2026/08/0${i}`, qty: 7, price: 500, cost: 15000 }))));
+  assert.equal(show(custRow(q, '11111111', '2026-08')[2]), '未滿 50,000 元', '單位成本 15,000 → 客戶收入取整到十萬');
+});
+
+test('業務員虧損表依代號排序（不依金額）；標題寫明取整規則', () => {
+  const p = pipeline(csv([
+    // 甲收入大、虧損小（代號 S01）；乙收入小、虧損大 → 依金額排序會是乙在前
+    ...[1, 2, 3].map((i) => row({ date: `2026/08/0${i}`, rep: '測試業務甲', qty: 1000, price: 500, cost: 501 })),
+    ...[4, 5, 6].map((i) => row({ date: `2026/08/0${i}`, rep: '測試業務乙', qty: 10, price: 500, cost: 900 })),
+  ]));
+  const codes = p.tables[5].rows.map((r) => r[0].v).filter((v) => /^S\d+$/.test(v));
+  assert.equal(codes.length, 2);
+  assert.deepEqual(codes, [...codes].sort());
+  assert.match(p.text, /\[低於成本出貨：依業務員（虧損合計＝數量×\(單位成本−單價\)，取 2 位有效數字、最少到千元，且不小於最高單位虧損的位數）\]/);
+  assert.match(p.text, /\[逾期清單（依最長逾期天數排序；筆數以訂單計；金額四捨五入到千元，且不小於最高單價的位數）\]/);
+});
+
+test('逾期金額：未稅金額 ≠ 數量×單價（每單位實際 10,800）→ 取整單位依實際每單位金額', () => {
+  const p = pipeline(csv([1, 2, 3].map((i) => row({ date: `2026/09/0${i}`, qty: 5, price: 900, cost: 700, amount: 54000, due: '2026/10/31', paid: '' }))), '2026/11/30');
+  assert.equal(show(p.tables[3].rows[0][2]), '200,000 元');
+});

@@ -36,6 +36,11 @@ export function buildEntities(records) {
  * @param {object[]} records cleanRows 的 records
  * @param {number} cutoff 結帳基準日（UTC 毫秒）
  */
+// 一列明細的「單位金額」上限：單價、單位成本，以及實際每單位金額 |未稅金額 ÷ 數量|（數量 0 時用 |未稅金額|）。
+// V2 第 6 輪：未稅金額 ≠ 數量×單價時，只看單價欄會讓取整單位太小，交集仍可夾出實際每單位金額。
+export const lineUnit = (r) => Math.max(Math.abs(r.price || 0), Math.abs(r.cost || 0),
+  Math.abs(r.qty ? (r.amount || 0) / r.qty : (r.amount || 0)));
+
 export function computeReport(records, cutoff) {
   const inScope = records.filter((r) => r.date <= cutoff);
   const months = [...new Set(inScope.map((r) => monthKey(r.date)))].sort();
@@ -47,7 +52,7 @@ export function computeReport(records, cutoff) {
     const k = monthKey(r.date);
     const lineCost = r.qty * r.cost;
     // maxUnit：該月相關明細的最高單價／單位成本，交接包取整單位不小於它的位數（V2 第 5 輪：單價高於取整單位時，多月份區間交集能夾出單價）
-    const unit = Math.max(Math.abs(r.price || 0), Math.abs(r.cost || 0));
+    const unit = lineUnit(r);
     total[k] = total[k] || { rev: 0, cost: 0, maxUnit: 0 };
     total[k].rev += r.amount; total[k].cost += lineCost; total[k].maxUnit = Math.max(total[k].maxUnit, unit);
     let e = byEntity.get(r.ubn);
@@ -93,7 +98,7 @@ export function computeReport(records, cutoff) {
     overdueLines.push({ rec: r, days });
     let o = overdue.get(r.ubn);
     if (!o) { o = { ubn: r.ubn, orders: new Set(), lines: 0, amount: 0, maxDays: 0, maxUnit: 0 }; overdue.set(r.ubn, o); }
-    o.orders.add(r.orderNo); o.lines++; o.amount += r.amount; o.maxDays = Math.max(o.maxDays, days); o.maxUnit = Math.max(o.maxUnit, Math.abs(r.price || 0));
+    o.orders.add(r.orderNo); o.lines++; o.amount += r.amount; o.maxDays = Math.max(o.maxDays, days); o.maxUnit = Math.max(o.maxUnit, lineUnit(r));
   }
 
   // 低於成本：單價（含回推）< 單位成本；只看出貨列；以明細列計

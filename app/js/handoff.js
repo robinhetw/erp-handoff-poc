@@ -149,7 +149,8 @@ export function buildHandoffTables(report, pseudo, pendingList) {
   tables.push({
     title: '低於成本出貨：依業務員（虧損合計＝數量×(單位成本−單價)，取 2 位有效數字、最少到千元，且不小於最高單位虧損的位數）',
     head: ['業務代號', '筆數', '虧損合計'],
-    rows: [...bcRep.entries()].sort((a, b) => b[1].loss - a[1].loss).map(([rep, r]) => {
+    // 依代號排序（V2 第 6 輪：依虧損金額排序時，被隱藏的金額會被上下兩列夾出範圍，和逾期清單同理）
+    rows: [...bcRep.entries()].sort((a, b) => pseudo.repByName.get(a[0]).localeCompare(pseudo.repByName.get(b[0]))).map(([rep, r]) => {
       const loss = sigMoney(r.loss, '虧損', r.maxUnit); // 同理泛化（V2 第 3 輪：三個業務員虧損的最大公因數＝單位虧損）
       if (r.n < RULES.minSample) loss.hidden = HIDE;
       return [C.code(pseudo.repByName.get(rep)), C.count(r.n), loss];
