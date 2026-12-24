@@ -60,6 +60,7 @@ async function onFile(file) {
   let pseudo;
   try { pseudo = buildPseudonyms(entities, cleaned.records, rawValues, raw.texts); }
   catch (e) { msg.textContent = e.message; msg.classList.add('err'); reset(false); return; }
+  clearRestore(); // 換檔後代號對照表不同，上一份的回覆與還原結果不能留在畫面上
   state = { cleaned, entities, pseudo, raw, cutoff: defaultCutoff(cleaned.records, cleaned.pending) };
   msg.textContent = `已讀取 ${file.name}：${cleaned.records.length + cleaned.pending.length} 列明細。`;
   msg.classList.add('ok');
@@ -69,11 +70,19 @@ async function onFile(file) {
   refresh();
 }
 
+/** 清空第 4 區：貼上的回覆、還原結果、還原訊息 */
+function clearRestore() {
+  $('reply').value = '';
+  $('restored').replaceChildren();
+  $('restore-msg').textContent = ''; $('restore-msg').className = 'msg';
+}
+
 function reset(clearMsg = true) {
   state = null;
   for (const id of ['step-report', 'step-handoff', 'step-restore']) $(id).hidden = true;
-  for (const id of ['report', 'cards', 'restored']) $(id).replaceChildren();
-  $('handoff').value = ''; $('reply').value = ''; $('file').value = '';
+  for (const id of ['report', 'cards']) $(id).replaceChildren();
+  clearRestore();
+  $('handoff').value = ''; $('file').value = '';
   $('clear').hidden = true;
   if (clearMsg) { $('upload-msg').textContent = '資料已清除。'; $('upload-msg').className = 'msg'; }
 }
