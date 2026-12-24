@@ -8,6 +8,9 @@ const fmtMoney = (n) => `${(Math.round(n) || 0).toLocaleString('en-US')} 元`; /
 const fmtPct = (m) => (m === null ? '不適用' : `${(m * 100).toFixed(1)}%`);
 const fmtPp = (pp) => (pp === null ? '—' : Math.abs(pp) < 0.05 ? '0.0' : `${pp > 0 ? '+' : '−'}${Math.abs(pp).toFixed(1)}`);
 const roundTo = (n, unit) => Math.round(n / unit) * unit;
+// 取整後的金額格；取整後變 0（實際不是 0）時改寫「未滿 X 元」，避免「0 元、毛利率 16.7%」的矛盾
+const roundedMoney = (v, unit) => (v !== 0 && roundTo(v, unit) === 0
+  ? C.label(`${v > 0 ? '' : '虧損'}未滿 ${(unit / 2).toLocaleString('en-US')} 元`) : C.money(roundTo(v, unit), v));
 
 // 儲存格型別：code（代號）、month、money（元）、pct、pp、count、days、flag、label（固定文字）
 const C = {
@@ -34,6 +37,22 @@ const show = (c) => {
   }
 };
 
+/**
+ * 毛利異常在交接包裡怎麼呈現（畫面與交接包共用）：
+ * - 當月樣本少 → 不列代號，只計入「另有 N 筆」（寫出規則或「否」都會透露被隱藏毛利率的範圍）
+ * - 「較前月降」只有在前月也不是樣本少時才寫（否則透露被隱藏的前月毛利率至少高 5 個百分點）
+ * @returns {{ listed: boolean, rules: string[] }}
+ */
+export function handoffFlagView(report, f) {
+  const e = report.byEntity.get(f.ubn);
+  const isSmall = (c) => !c || c.effective < RULES.minSample;
+  const i = report.months.indexOf(f.month);
+  if (isSmall(e?.m[f.month])) return { listed: false, rules: [] };
+  const prevSmall = i <= 0 || isSmall(e.m[report.months[i - 1]]);
+  const rules = [!prevSmall && f.why.some((w) => w.startsWith('較前月')) && RULE_LABEL.drop, f.margin < 0 && RULE_LABEL.neg].filter(Boolean);
+  return { listed: rules.length > 0, rules };
+}
+
 const RULE_LABEL = { drop: `較前月降 ≥${RULES.marginDropPp} 個百分點`, neg: '當月毛利率為負' };
 
 /**
@@ -43,11 +62,18 @@ export function buildHandoffTables(report, pseudo, pendingList) {
   const { months, total, byEntity, flags, overdue, belowCost } = report;
   const code = (ubn) => pseudo.customerByUbn.get(ubn);
   const isSmall = (c) => !c || c.effective < RULES.minSample;
-  const flagSet = new Map(flags.map((f) => [`${f.ubn}|${f.month}`, f]));
+  const views = flags.map((f) => ({ f, ...handoffFlagView(report, f) }));
+  const flagSet = new Set(views.filter((v) => v.listed).map((v) => `${v.f.ubn}|${v.f.month}`));
+  const unlistedSet = new Set(views.filter((v) => !v.listed).map((v) => `${v.f.ubn}|${v.f.month}`));
   const tables = [];
 
+  // 取整單位：預設萬元。只有取整到萬元會讓某月收入或毛利變成 0 元（實際不是 0）時，才改千元，避免「毛利 0 元、毛利率 16.7%」的矛盾。
+  // 不再往下到百元：差值保護（總額 − 其他客戶）會變太弱。千元仍變 0 的極小檔，該格改寫「未滿 500 元」。
+  const zeroes = (unit) => months.some((k) => [total[k].rev, total[k].rev - total[k].cost].some((v) => v !== 0 && roundTo(v, unit) === 0));
+  const totalUnit = zeroes(RULES.totalRound) ? RULES.totalRoundSmall : RULES.totalRound;
+  const totalMoney = (v) => roundedMoney(v, totalUnit);
   tables.push({
-    title: '全公司逐月（金額四捨五入到萬元）',
+    title: `全公司逐月（金額四捨五入到${totalUnit === 10000 ? '萬' : '千'}元）`,
     head: ['月份', '收入', '毛利', '毛利率', '較前月（百分點）'],
     // 較前月：只是比率差、不涉及金額；給 AI 現成數字，避免它自行相減（ChatGPT 實測時自行算出「提升 1.2 個百分點」）
     rows: months.map((k, i) => {
@@ -56,7 +82,7 @@ export function buildHandoffTables(report, pseudo, pendingList) {
       // 用顯示到小數一位的毛利率相減，讓讀者自己驗算得到同一個數字（25.5% → 24.6% 顯示 −0.9，不會出現 −0.8）
       const r1 = (m) => Math.round(m * 1000) / 10;
       const pp = prev && t.margin !== null && prev.margin !== null ? r1(t.margin) - r1(prev.margin) : null;
-      return [C.month(k), C.money(roundTo(t.rev, RULES.totalRound), t.rev), C.money(roundTo(t.rev - t.cost, RULES.totalRound), t.rev - t.cost), C.pct(t.margin), C.pp(pp)];
+      return [C.month(k), totalMoney(t.rev), totalMoney(t.rev - t.cost), C.pct(t.margin), C.pp(pp)];
     }),
   });
 
@@ -68,22 +94,24 @@ export function buildHandoffTables(report, pseudo, pendingList) {
       if (!c) return;
       const small = isSmall(c);
       const prevSmall = i === 0 || isSmall(e.m[months[i - 1]]);
-      const rev = C.money(c.rev);
+      // 客戶月收入取整到千元（泛化）：精確金額會被「各月最大公因數」「月份相減」反推出單價（聚焦 V2 第 2、3 輪），取整後這類精確反推失效
+      const rev = roundedMoney(c.rev, RULES.custRound);
       const mg = C.pct(c.margin);
       if (small) { rev.hidden = HIDE; mg.hidden = HIDE; }
       const pp = C.pp(small || prevSmall ? null : c.changePp);
-      const row = [C.code(code(e.ubn)), C.month(k), rev, mg, pp, C.flag(flagSet.has(`${e.ubn}|${k}`))];
+      // 樣本少的月份、以及因前月樣本少而不列出的異常，異常欄一律「—」：寫「是」或「否」都會透露被隱藏毛利率的範圍，或和本機報表矛盾
+      const row = [C.code(code(e.ubn)), C.month(k), rev, mg, pp, small || unlistedSet.has(`${e.ubn}|${k}`) ? C.label('—') : C.flag(flagSet.has(`${e.ubn}|${k}`))];
       row.meta = { rev: c.rev, margin: c.margin, small };
       custRows.push(row);
     });
   }
-  tables.push({ title: '各客戶逐月（樣本少＝有效筆數少於 3）', head: ['客戶代號', '月份', '收入', '毛利率', '較前月（百分點）', '毛利異常'], rows: custRows });
+  tables.push({ title: '各客戶逐月（收入四捨五入到千元；樣本少＝有效筆數少於 3）', head: ['客戶代號', '月份', '收入', '毛利率', '較前月（百分點）', '毛利異常'], rows: custRows });
 
   tables.push({
     title: '毛利異常清單',
     head: ['客戶代號', '月份', '觸發規則'],
-    rows: flags.map((f) => [C.code(code(f.ubn)), C.month(f.month),
-      C.label([f.why.some((w) => w.startsWith('較前月')) && RULE_LABEL.drop, f.margin < 0 && RULE_LABEL.neg].filter(Boolean).join('；'))])
+    // 只列不會透露被隱藏數字的異常（見 handoffFlagView）；其餘只在合計列給筆數
+    rows: views.filter((v) => v.listed).map(({ f, rules }) => [C.code(code(f.ubn)), C.month(f.month), C.label(rules.join('；'))])
       .sort((a, b) => a[0].v.localeCompare(b[0].v) || a[1].v.localeCompare(b[1].v)),
   });
 
@@ -110,10 +138,10 @@ export function buildHandoffTables(report, pseudo, pendingList) {
     rows: [...bcCust.entries()].sort((a, b) => b[1] - a[1] || code(a[0]).localeCompare(code(b[0]))).map(([u, n]) => [C.code(code(u)), C.count(n)]),
   });
   tables.push({
-    title: '低於成本出貨：依業務員（虧損合計＝數量×(單位成本−單價)）',
+    title: '低於成本出貨：依業務員（虧損合計＝數量×(單位成本−單價)，四捨五入到千元）',
     head: ['業務代號', '筆數', '虧損合計'],
     rows: [...bcRep.entries()].sort((a, b) => b[1].loss - a[1].loss).map(([rep, r]) => {
-      const loss = C.money(r.loss);
+      const loss = roundedMoney(r.loss, RULES.custRound); // 同理取整到千元（V2 第 3 輪：三個業務員虧損的最大公因數＝單位虧損）
       if (r.n < RULES.minSample) loss.hidden = HIDE;
       return [C.code(pseudo.repByName.get(rep)), C.count(r.n), loss];
     }),
@@ -123,7 +151,10 @@ export function buildHandoffTables(report, pseudo, pendingList) {
   // 金額不給合計：逾期與虧損的合計減掉看得到的各列，就能算回被隱藏的小樣本金額。
   const T = (...cells) => cells;
   const sum = (rows, col) => rows.reduce((n, r) => n + (r[col].t === 'count' ? r[col].v : 0), 0);
-  tables[2].rows.push(T(C.label('合計'), C.label('—'), C.label(`${tables[2].rows.length} 筆`)));
+  const nUnlisted = flags.length - tables[2].rows.length;
+  tables[2].rows.push(T(C.label('合計'), C.label('—'), C.label(nUnlisted
+    ? `列出 ${tables[2].rows.length} 筆；另有 ${nUnlisted} 筆因當月或前月樣本少，不列代號，請在本機報表確認`
+    : `${tables[2].rows.length} 筆`)));
   tables[3].rows.push(T(C.label('合計'), C.count(sum(tables[3].rows, 1)), C.label('不提供合計'), C.label('—')));
   tables[4].rows.push(T(C.label('合計'), C.count(sum(tables[4].rows, 1))));
   tables[5].rows.push(T(C.label('合計'), C.count(sum(tables[5].rows, 1)), C.label('不提供合計')));
@@ -169,13 +200,20 @@ export function leakCheck(tables, raw) {
   const priceSet = new Set(raw.prices.map((p) => Math.round(p * 100)));
   const isPrice = (n) => priceSet.has(Math.round(n * 100));
   // 除法反推：交接包另有筆數欄（低於成本筆數、逾期訂單數…），金額 ÷ 筆數 若剛好整除成某個單價／成本／單位虧損，就可能還原原值
-  // （聚焦 V2：收入 2,811 ÷ 低於成本 3 筆 ＝ 單價 937）。檢查 ÷2 到 ÷50 的整除結果。
+  // （聚焦 V2：收入 2,811 ÷ 低於成本 3 筆 ＝ 單價 937）。
   const dividesBy = (v, n) => { const cents = Math.abs(v) * 100; return cents % n === 0 && priceSet.has(cents / n); };
-  const dividesToPrice = (v) => {
-    const cents = Math.abs(v) * 100;
-    for (let n = 2; n <= 50; n++) if (cents % n === 0 && priceSet.has(cents / n)) return true;
-    return false;
-  };
+  // 讀者能拿來除的，只有「看得到、且能連到同一個代號」的筆數：同一列的筆數，以及其他表同一代號的筆數
+  // （例：C010 收入 ÷ 低於成本表 C010 的 3 筆）。舊版不論是否看得到，一律試 ÷2～÷50，
+  // 獨立盲測檔 B 約 1/3 的金額被誤擋（業務員虧損 4,034 ÷ 10 剛好等於某單價，但那列顯示的是 7 筆）。
+  const countsByCode = new Map();
+  for (const tb of tables) for (const row of tb.rows) {
+    const cd = row.find((x) => x.t === 'code');
+    if (!cd) continue;
+    const set = countsByCode.get(cd.v) || new Set();
+    for (const x of row) if (x.t === 'count' && !x.hidden && x.v > 1) set.add(x.v);
+    countsByCode.set(cd.v, set);
+  }
+  // 客戶月收入與業務員虧損已取整到千元，「各月最大公因數」「÷3～5」這類精確反推失效，不再逐一偵測（逐條補偵測規則會一直被構造出新繞法）
   let moneyHidden = 0;
   let impliedHidden = 0;
 
@@ -185,19 +223,20 @@ export function leakCheck(tables, raw) {
       for (const c of row) {
         // 比對「實際顯示的數字」（取整到元之後），也比對原值（V2：12,344.7 顯示成 12,345 剛好等於單價）
         if (c.t !== 'money' || c.hidden) continue;
-        // 未取整的金額：÷2 到 ÷50 都檢查。取整欄位（萬元／千元）：只除以「同一列顯示的筆數」——讀者只能拿看得到的數字去除
-        // （聚焦 V2 第 4 輪：1000、1000、1002 三列 → 顯示 3,000 ÷ 3 筆 ＝ 1,000）
-        const shownCount = row.find((x) => x.t === 'count' && !x.hidden);
+        // 除數＝同一列顯示的筆數＋其他表同一代號的筆數（聚焦 V2 第 4 輪：1000、1000、1002 三列 → 顯示 3,000 ÷ 3 筆 ＝ 1,000）
+        const cd = row.find((x) => x.t === 'code');
+        const divisors = new Set(cd ? countsByCode.get(cd.v) : []);
+        for (const x of row) if (x.t === 'count' && !x.hidden && x.v > 1) divisors.add(x.v);
         const leaks = isPrice(Math.round(c.v)) || isPrice(c.v)
-          || (c.exact === null ? dividesToPrice(Math.round(c.v)) : (shownCount && shownCount.v > 1 && dividesBy(Math.round(c.v), shownCount.v)));
+          || [...divisors].some((n) => dividesBy(Math.round(c.v), n));
         if (leaks) { c.hidden = SELF_HIDE; moneyHidden++; }
       }
       // 2. 隱含值：收入 ×（1 − 毛利率）≈ 成本、收入 × 毛利率 ≈ 毛利。
       //    毛利率顯示到 0.1%，所以推算值的誤差範圍是 收入 × 0.05%；只有誤差範圍 ≤ 1 元時才可能「精確還原」。
-      if (row.meta && !row.meta.small && row.meta.margin !== null && !row[2].hidden) {
-        const rev = Math.round(row.meta.rev); // 以顯示值推算
+      if (row.meta && !row.meta.small && row.meta.margin !== null && !row[2].hidden && row[2].t === 'money') {
+        const rev = Math.round(row[2].v); // 以讀者看到的（取整後）收入推算
         const m = Math.round(row.meta.margin * 1000) / 1000;
-        const hw = rev * 0.0005 + 0.5;
+        const hw = Math.abs(rev) * 0.0005 + 0.5 + (row[2].exact !== null ? RULES.custRound / 2 : 0);
         if (hw <= 1.5) {
           const near = (x) => raw.prices.some((p) => Math.abs(p - x) <= hw);
           if (near(rev * (1 - m)) || near(rev * m)) {
@@ -222,7 +261,9 @@ export const PROMPT = `你是協助中小企業管理部的月結分析助理。
 1. 只能使用代號，不要猜測或編造任何真實身分。
 2. 只能引用下方資料中的數字，不要自行重算或推估；資料寫「不提供」的地方就說「資料不足」。
 3. 措辭中性，不指責個人；建議要具體到「做什麼」。只有在資料中直接對應到某個代號時才指名（例如低於成本依業務員代號）；資料沒有提供負責人的事項，寫「由管理部指派」，不要自行推定負責人。
-4. 資料寫「樣本少」代表交易筆數太少，不要據此下結論。`;
+4. 資料寫「樣本少」代表交易筆數太少，不要據此下結論；毛利異常清單若寫「另有 N 筆因當月或前月樣本少」，只要提醒經理在本機報表確認，不要猜是哪些客戶。
+5. 代號要原樣照抄（例如 C005、S02），不要加空格、連字號或改寫，否則還原時對不回真實名稱。
+6. 只描述資料呈現的現象與數字，不推測原因；異常請寫成「需確認原因」。`;
 
 /** 把（已自檢的）表格轉成可複製的交接包文字 */
 export function renderHandoff(tables, report) {

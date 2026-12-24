@@ -27,7 +27,9 @@ export const RULES = {
   marginDropPp: 5,        // 毛利異常：較前月下降 ≥ 5 個百分點
   minSample: 3,           // 交接包小樣本門檻：有效筆數 < 3 不給金額
   totalRound: 10000,      // 全公司金額取整到萬元
+  totalRoundSmall: 1000,  // 取整到萬元會讓某月收入或毛利變 0 元時，改取整到千元
   overdueRound: 1000,     // 逾期金額取整到千元
+  custRound: 1000,        // 客戶月收入、業務員虧損取整到千元（泛化，防止精確反推單價）
 };
 
 // 外洩自檢要比對的文字欄位（原始值）

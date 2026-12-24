@@ -1,0 +1,1185 @@
+{
+  "rowsTotal": 354,
+  "baseDate": "2026-08-31",
+  "maxDocDate": "2026-08-27",
+  "rowsInScope": 354,
+  "validRows": 350,
+  "pending": [
+    {
+      "line": 27,
+      "order": "SO0009101",
+      "reasons": [
+        "統一編號空白"
+      ]
+    },
+    {
+      "line": 28,
+      "order": "SO0009102",
+      "reasons": [
+        "統一編號空白"
+      ]
+    },
+    {
+      "line": 29,
+      "order": "SO0009103",
+      "reasons": [
+        "數量為零且單價空白，無法回推"
+      ]
+    },
+    {
+      "line": 30,
+      "order": "SO0009104",
+      "reasons": [
+        "單位成本空白"
+      ]
+    }
+  ],
+  "company": {
+    "2026-06": {
+      "revenue": 1410990,
+      "cost": 976830,
+      "gp": 434160,
+      "marginPct": 30.77
+    },
+    "2026-07": {
+      "revenue": 963507,
+      "cost": 675900,
+      "gp": 287607,
+      "marginPct": 29.85
+    },
+    "2026-08": {
+      "revenue": 997188,
+      "cost": 704496,
+      "gp": 292692,
+      "marginPct": 29.35
+    }
+  },
+  "companyInclTaxBlank": {
+    "2026-06": {
+      "revenue": 1421730,
+      "cost": 993030,
+      "gp": 428700,
+      "marginPct": 30.15
+    },
+    "2026-07": {
+      "revenue": 963507,
+      "cost": 675900,
+      "gp": 287607,
+      "marginPct": 29.85
+    },
+    "2026-08": {
+      "revenue": 997188,
+      "cost": 704496,
+      "gp": 292692,
+      "marginPct": 29.35
+    }
+  },
+  "customerCount": 30,
+  "customers": [
+    {
+      "taxId": "01556165",
+      "codes": [
+        "CA028"
+      ],
+      "names": [
+        "A客戶28號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 91320,
+          "cost": 59790,
+          "marginPct": 34.53,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 10930,
+          "cost": 8330,
+          "marginPct": 23.79,
+          "changePp": -10.74
+        },
+        "2026-08": {
+          "revenue": 46106,
+          "cost": 31700,
+          "marginPct": 31.25,
+          "changePp": 7.46
+        }
+      },
+      "myAnomalyFlags": [
+        "2026-07 較前月下滑 10.74pp"
+      ]
+    },
+    {
+      "taxId": "02776660",
+      "codes": [
+        "CA007"
+      ],
+      "names": [
+        "A客戶07號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 36400,
+          "cost": 24470,
+          "marginPct": 32.77,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": -82074,
+          "cost": -53450,
+          "marginPct": 34.88,
+          "changePp": 2.11
+        },
+        "2026-08": {
+          "revenue": 3186,
+          "cost": 2240,
+          "marginPct": 29.69,
+          "changePp": -5.19
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "05179626",
+      "codes": [
+        "CA014"
+      ],
+      "names": [
+        "A客戶14號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 33766,
+          "cost": 21240,
+          "marginPct": 37.1,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 58080,
+          "cost": 41600,
+          "marginPct": 28.37,
+          "changePp": -8.73
+        },
+        "2026-08": {
+          "revenue": 64887,
+          "cost": 47170,
+          "marginPct": 27.3,
+          "changePp": -1.07
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "08996072",
+      "codes": [
+        "CA021"
+      ],
+      "names": [
+        "A客戶21號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 51150,
+          "cost": 38150,
+          "marginPct": 25.42,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 115134,
+          "cost": 78450,
+          "marginPct": 31.86,
+          "changePp": 6.44
+        },
+        "2026-08": {
+          "revenue": 94187,
+          "cost": 61700,
+          "marginPct": 34.49,
+          "changePp": 2.63
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "14966948",
+      "codes": [
+        "CA006"
+      ],
+      "names": [
+        "A客戶06號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 62023,
+          "cost": 39570,
+          "marginPct": 36.2,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 7740,
+          "cost": 5460,
+          "marginPct": 29.46,
+          "changePp": -6.74
+        },
+        "2026-08": {
+          "revenue": 4680,
+          "cost": 3120,
+          "marginPct": 33.33,
+          "changePp": 3.87
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "17847946",
+      "codes": [
+        "CA009"
+      ],
+      "names": [
+        "A客戶09號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 26040,
+          "cost": 16900,
+          "marginPct": 35.1,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 12030,
+          "cost": 8600,
+          "marginPct": 28.51,
+          "changePp": -6.59
+        },
+        "2026-08": {
+          "revenue": 30460,
+          "cost": 21700,
+          "marginPct": 28.76,
+          "changePp": 0.25
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "21080687",
+      "codes": [
+        "CA017"
+      ],
+      "names": [
+        "A客戶17號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 135280,
+          "cost": 88520,
+          "marginPct": 34.57,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 63798,
+          "cost": 48770,
+          "marginPct": 23.56,
+          "changePp": -11.01
+        },
+        "2026-08": {
+          "revenue": 20140,
+          "cost": 12890,
+          "marginPct": 36,
+          "changePp": 12.44
+        }
+      },
+      "myAnomalyFlags": [
+        "2026-07 較前月下滑 11.01pp"
+      ]
+    },
+    {
+      "taxId": "25861353",
+      "codes": [
+        "CA026"
+      ],
+      "names": [
+        "A客戶26號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 92000,
+          "cost": 67710,
+          "marginPct": 26.4,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 8652,
+          "cost": 5850,
+          "marginPct": 32.39,
+          "changePp": 5.99
+        },
+        "2026-08": {
+          "revenue": 16040,
+          "cost": 11000,
+          "marginPct": 31.42,
+          "changePp": -0.97
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "27005625",
+      "codes": [
+        "CA008",
+        "CA908"
+      ],
+      "names": [
+        "A客戶08號五金有限公司",
+        "A客戶08號五金"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 40156,
+          "cost": 28560,
+          "marginPct": 28.88,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 95251,
+          "cost": 66140,
+          "marginPct": 30.56,
+          "changePp": 1.68
+        },
+        "2026-08": {
+          "revenue": 68795,
+          "cost": 49880,
+          "marginPct": 27.49,
+          "changePp": -3.07
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "32900093",
+      "codes": [
+        "CA013"
+      ],
+      "names": [
+        "A客戶13號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 6528,
+          "cost": 4800,
+          "marginPct": 26.47,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 13231,
+          "cost": 9630,
+          "marginPct": 27.22,
+          "changePp": 0.75
+        },
+        "2026-08": {
+          "revenue": 38390,
+          "cost": 26170,
+          "marginPct": 31.83,
+          "changePp": 4.61
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "38521860",
+      "codes": [
+        "CA027"
+      ],
+      "names": [
+        "A客戶27號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 91007,
+          "cost": 62150,
+          "marginPct": 31.71,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 16898,
+          "cost": 10980,
+          "marginPct": 35.02,
+          "changePp": 3.31
+        },
+        "2026-08": {
+          "revenue": 22989,
+          "cost": 15600,
+          "marginPct": 32.14,
+          "changePp": -2.88
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "43110980",
+      "codes": [
+        "CA023"
+      ],
+      "names": [
+        "A客戶23號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 416,
+          "cost": 320,
+          "marginPct": 23.08,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 70564,
+          "cost": 46100,
+          "marginPct": 34.67,
+          "changePp": 11.59
+        },
+        "2026-08": {
+          "revenue": 1727,
+          "cost": 1200,
+          "marginPct": 30.52,
+          "changePp": -4.15
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "45604484",
+      "codes": [
+        "CA029"
+      ],
+      "names": [
+        "A客戶29號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 21140,
+          "cost": 14750,
+          "marginPct": 30.23,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 1760,
+          "cost": 1280,
+          "marginPct": 27.27,
+          "changePp": -2.96
+        },
+        "2026-08": {
+          "revenue": 68280,
+          "cost": 45440,
+          "marginPct": 33.45,
+          "changePp": 6.18
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "45666869",
+      "codes": [
+        "CA020"
+      ],
+      "names": [
+        "A客戶20號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 63431,
+          "cost": 45380,
+          "marginPct": 28.46,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 5280,
+          "cost": 4010,
+          "marginPct": 24.05,
+          "changePp": -4.41
+        },
+        "2026-08": {
+          "revenue": 18660,
+          "cost": 12400,
+          "marginPct": 33.55,
+          "changePp": 9.5
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "53229509",
+      "codes": [
+        "CA011"
+      ],
+      "names": [
+        "A客戶11號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 23081,
+          "cost": 16270,
+          "marginPct": 29.51,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 3000,
+          "cost": 2000,
+          "marginPct": 33.33,
+          "changePp": 3.82
+        },
+        "2026-08": {
+          "revenue": 36683,
+          "cost": 27880,
+          "marginPct": 24,
+          "changePp": -9.33
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "55416193",
+      "codes": [
+        "CA024"
+      ],
+      "names": [
+        "A客戶24號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 3413,
+          "cost": 2250,
+          "marginPct": 34.08,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 17935,
+          "cost": 14130,
+          "marginPct": 21.22,
+          "changePp": -12.86
+        },
+        "2026-08": {
+          "revenue": 3960,
+          "cost": 2640,
+          "marginPct": 33.33,
+          "changePp": 12.11
+        }
+      },
+      "myAnomalyFlags": [
+        "2026-07 較前月下滑 12.86pp"
+      ]
+    },
+    {
+      "taxId": "55555920",
+      "codes": [
+        "CA001"
+      ],
+      "names": [
+        "A客戶01號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 4440,
+          "cost": 3200,
+          "marginPct": 27.93,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 2340,
+          "cost": 1500,
+          "marginPct": 35.9,
+          "changePp": 7.97
+        },
+        "2026-08": {
+          "revenue": 95970,
+          "cost": 72860,
+          "marginPct": 24.08,
+          "changePp": -11.82
+        }
+      },
+      "myAnomalyFlags": [
+        "2026-08 較前月下滑 11.82pp"
+      ]
+    },
+    {
+      "taxId": "56188816",
+      "codes": [
+        "CA002"
+      ],
+      "names": [
+        "A客戶02號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 141430,
+          "cost": 96930,
+          "marginPct": 31.46,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 49799,
+          "cost": 35010,
+          "marginPct": 29.7,
+          "changePp": -1.76
+        },
+        "2026-08": {
+          "revenue": 40260,
+          "cost": 33380,
+          "marginPct": 17.09,
+          "changePp": -12.61
+        }
+      },
+      "myAnomalyFlags": [
+        "2026-08 較前月下滑 12.61pp"
+      ]
+    },
+    {
+      "taxId": "57054750",
+      "codes": [
+        "CA019"
+      ],
+      "names": [
+        "A客戶19號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 13800,
+          "cost": 10050,
+          "marginPct": 27.17,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 15328,
+          "cost": 10600,
+          "marginPct": 30.85,
+          "changePp": 3.68
+        },
+        "2026-08": {
+          "revenue": 37928,
+          "cost": 26750,
+          "marginPct": 29.47,
+          "changePp": -1.38
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "57182099",
+      "codes": [
+        "CA004"
+      ],
+      "names": [
+        "A客戶04號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 66110,
+          "cost": 46720,
+          "marginPct": 29.33,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 4150,
+          "cost": 2970,
+          "marginPct": 28.43,
+          "changePp": -0.9
+        },
+        "2026-08": {
+          "revenue": 12280,
+          "cost": 8410,
+          "marginPct": 31.51,
+          "changePp": 3.08
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "61646715",
+      "codes": [
+        "CA015"
+      ],
+      "names": [
+        "A客戶15號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 6540,
+          "cost": 4160,
+          "marginPct": 36.39,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 77030,
+          "cost": 51530,
+          "marginPct": 33.1,
+          "changePp": -3.29
+        },
+        "2026-08": {
+          "revenue": 46223,
+          "cost": 33390,
+          "marginPct": 27.76,
+          "changePp": -5.34
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "63033019",
+      "codes": [
+        "CA030"
+      ],
+      "names": [
+        "A客戶30號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 49987,
+          "cost": 35650,
+          "marginPct": 28.68,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 30840,
+          "cost": 22270,
+          "marginPct": 27.79,
+          "changePp": -0.89
+        },
+        "2026-08": {
+          "revenue": 12560,
+          "cost": 8920,
+          "marginPct": 28.98,
+          "changePp": 1.19
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "64779905",
+      "codes": [
+        "CA903",
+        "CA003"
+      ],
+      "names": [
+        "A客戶03號五金(有)",
+        "A客戶03號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 24830,
+          "cost": 16750,
+          "marginPct": 32.54,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 31020,
+          "cost": 20080,
+          "marginPct": 35.27,
+          "changePp": 2.73
+        },
+        "2026-08": {
+          "revenue": 30860,
+          "cost": 22640,
+          "marginPct": 26.64,
+          "changePp": -8.63
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "68983315",
+      "codes": [
+        "CA018"
+      ],
+      "names": [
+        "A客戶18號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 32838,
+          "cost": 22160,
+          "marginPct": 32.52,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 8500,
+          "cost": 6020,
+          "marginPct": 29.18,
+          "changePp": -3.34
+        },
+        "2026-08": {
+          "revenue": 10528,
+          "cost": 7290,
+          "marginPct": 30.76,
+          "changePp": 1.58
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "70586025",
+      "codes": [
+        "CA025"
+      ],
+      "names": [
+        "A客戶25號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 3700,
+          "cost": 2500,
+          "marginPct": 32.43,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 113552,
+          "cost": 75870,
+          "marginPct": 33.18,
+          "changePp": 0.75
+        },
+        "2026-08": {
+          "revenue": 89947,
+          "cost": 60300,
+          "marginPct": 32.96,
+          "changePp": -0.22
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "75691860",
+      "codes": [
+        "CA005"
+      ],
+      "names": [
+        "A客戶05號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 39280,
+          "cost": 29030,
+          "marginPct": 26.09,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 81057,
+          "cost": 58320,
+          "marginPct": 28.05,
+          "changePp": 1.96
+        },
+        "2026-08": {
+          "revenue": 2080,
+          "cost": 2016,
+          "marginPct": 3.08,
+          "changePp": -24.97
+        }
+      },
+      "myAnomalyFlags": [
+        "2026-08 較前月下滑 24.97pp"
+      ]
+    },
+    {
+      "taxId": "76795524",
+      "codes": [
+        "CA016"
+      ],
+      "names": [
+        "A客戶16號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 86981,
+          "cost": 66000,
+          "marginPct": 24.12,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 23058,
+          "cost": 15940,
+          "marginPct": 30.87,
+          "changePp": 6.75
+        },
+        "2026-08": {
+          "revenue": 21160,
+          "cost": 15950,
+          "marginPct": 24.62,
+          "changePp": -6.25
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "80184452",
+      "codes": [
+        "CA010"
+      ],
+      "names": [
+        "A客戶10號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 10600,
+          "cost": 8050,
+          "marginPct": 24.06,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 5160,
+          "cost": 3500,
+          "marginPct": 32.17,
+          "changePp": 8.11
+        },
+        "2026-08": {
+          "revenue": 22294,
+          "cost": 15470,
+          "marginPct": 30.61,
+          "changePp": -1.56
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "84507361",
+      "codes": [
+        "CA012"
+      ],
+      "names": [
+        "A客戶12號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 37363,
+          "cost": 25740,
+          "marginPct": 31.11,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 1120,
+          "cost": 800,
+          "marginPct": 28.57,
+          "changePp": -2.54
+        },
+        "2026-08": {
+          "revenue": 30780,
+          "cost": 20900,
+          "marginPct": 32.1,
+          "changePp": 3.53
+        }
+      },
+      "myAnomalyFlags": []
+    },
+    {
+      "taxId": "98028655",
+      "codes": [
+        "CA022"
+      ],
+      "names": [
+        "A客戶22號五金有限公司"
+      ],
+      "byMonth": {
+        "2026-06": {
+          "revenue": 115940,
+          "cost": 79060,
+          "marginPct": 31.81,
+          "changePp": null
+        },
+        "2026-07": {
+          "revenue": 102344,
+          "cost": 73610,
+          "marginPct": 28.08,
+          "changePp": -3.73
+        },
+        "2026-08": {
+          "revenue": 5148,
+          "cost": 3490,
+          "marginPct": 32.21,
+          "changePp": 4.13
+        }
+      },
+      "myAnomalyFlags": []
+    }
+  ],
+  "overdue": [
+    {
+      "taxId": "27005625",
+      "lines": 3,
+      "orders": 1,
+      "amount": 81120,
+      "maxDays": 1
+    },
+    {
+      "taxId": "56188816",
+      "lines": 2,
+      "orders": 1,
+      "amount": 80010,
+      "maxDays": 55
+    },
+    {
+      "taxId": "76795524",
+      "lines": 2,
+      "orders": 1,
+      "amount": 68498,
+      "maxDays": 60
+    },
+    {
+      "taxId": "21080687",
+      "lines": 3,
+      "orders": 1,
+      "amount": 51198,
+      "maxDays": 27
+    },
+    {
+      "taxId": "84507361",
+      "lines": 8,
+      "orders": 3,
+      "amount": 37363,
+      "maxDays": 53
+    },
+    {
+      "taxId": "38521860",
+      "lines": 1,
+      "orders": 1,
+      "amount": 35700,
+      "maxDays": 42
+    },
+    {
+      "taxId": "25861353",
+      "lines": 4,
+      "orders": 2,
+      "amount": 19030,
+      "maxDays": 46
+    },
+    {
+      "taxId": "75691860",
+      "lines": 2,
+      "orders": 1,
+      "amount": 15540,
+      "maxDays": 53
+    },
+    {
+      "taxId": "80184452",
+      "lines": 1,
+      "orders": 1,
+      "amount": 9240,
+      "maxDays": 27
+    },
+    {
+      "taxId": "70586025",
+      "lines": 1,
+      "orders": 1,
+      "amount": 3700,
+      "maxDays": 57
+    },
+    {
+      "taxId": "57182099",
+      "lines": 1,
+      "orders": 1,
+      "amount": 2040,
+      "maxDays": 30
+    }
+  ],
+  "overdueTotals": {
+    "customers": 11,
+    "lines": 28,
+    "orders": 14,
+    "amount": 403439
+  },
+  "belowCost": [
+    {
+      "line": 189,
+      "order": "SO0009002",
+      "taxId": "61646715",
+      "sales": "測試業務丙",
+      "date": "2026-07-15",
+      "qty": 3,
+      "unitPrice": 333.33,
+      "priceBackComputed": true,
+      "unitCost": 340,
+      "lossByPrice": 20,
+      "lossByAmount": 20
+    },
+    {
+      "line": 279,
+      "order": "SO0000242",
+      "taxId": "56188816",
+      "sales": "測試業務乙",
+      "date": "2026-08-10",
+      "qty": 5,
+      "unitPrice": 272,
+      "priceBackComputed": false,
+      "unitCost": 320,
+      "lossByPrice": 240,
+      "lossByAmount": 240
+    },
+    {
+      "line": 280,
+      "order": "SO0000242",
+      "taxId": "56188816",
+      "sales": "測試業務乙",
+      "date": "2026-08-10",
+      "qty": 15,
+      "unitPrice": 272,
+      "priceBackComputed": false,
+      "unitCost": 320,
+      "lossByPrice": 720,
+      "lossByAmount": 720
+    },
+    {
+      "line": 281,
+      "order": "SO0000242",
+      "taxId": "56188816",
+      "sales": "測試業務乙",
+      "date": "2026-08-10",
+      "qty": 12,
+      "unitPrice": 382.5,
+      "priceBackComputed": false,
+      "unitCost": 450,
+      "lossByPrice": 810,
+      "lossByAmount": 810
+    },
+    {
+      "line": 300,
+      "order": "SO0000238",
+      "taxId": "55555920",
+      "sales": "測試業務乙",
+      "date": "2026-08-15",
+      "qty": 200,
+      "unitPrice": 0.68,
+      "priceBackComputed": false,
+      "unitCost": 0.8,
+      "lossByPrice": 24,
+      "lossByAmount": 24
+    },
+    {
+      "line": 301,
+      "order": "SO0000238",
+      "taxId": "55555920",
+      "sales": "測試業務乙",
+      "date": "2026-08-15",
+      "qty": 1800,
+      "unitPrice": 5.53,
+      "priceBackComputed": false,
+      "unitCost": 6.5,
+      "lossByPrice": 1746,
+      "lossByAmount": 1746
+    },
+    {
+      "line": 347,
+      "order": "SO0000244",
+      "taxId": "64779905",
+      "sales": "測試業務乙",
+      "date": "2026-08-27",
+      "qty": 2700,
+      "unitPrice": 0.43,
+      "priceBackComputed": false,
+      "unitCost": 0.5,
+      "lossByPrice": 189,
+      "lossByAmount": 189
+    }
+  ],
+  "belowCostBySales": {
+    "測試業務丙": {
+      "count": 1,
+      "loss": 20
+    },
+    "測試業務乙": {
+      "count": 6,
+      "loss": 3729
+    }
+  },
+  "belowCostTotalLossByPrice": 3749
+}

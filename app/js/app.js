@@ -3,7 +3,7 @@ import { parseCsv, fmtDate } from './parse.js';
 import { cleanRows } from './clean.js';
 import { defaultCutoff, computeReport, buildEntities } from './calc.js';
 import { buildPseudonyms } from './pseudo.js';
-import { buildHandoffTables, collectRawValues, leakCheck, renderHandoff } from './handoff.js';
+import { buildHandoffTables, collectRawValues, leakCheck, renderHandoff, handoffFlagView } from './handoff.js';
 import { restoreText } from './restore.js';
 
 const $ = (id) => document.getElementById(id);
@@ -103,8 +103,9 @@ function refresh() {
   parts.push(block('全公司逐月', null, table(['月份', '收入', '成本', '毛利', '毛利率'],
     report.months.map((k) => { const t = report.total[k]; return [k, money(t.rev), money(t.cost), money(t.rev - t.cost), pct(t.margin)]; }))));
 
-  parts.push(block('毛利異常', '規則：較前月下降 ≥ 5 個百分點，或當月毛利率為負。', table(['客戶', '代號', '月份', '毛利率', '觸發規則'],
-    report.flags.map((f) => [name(f.ubn), code(f.ubn), f.month, pct(f.margin), f.why.join('、')]))));
+  parts.push(block('毛利異常', '規則：較前月下降 ≥ 5 個百分點，或當月毛利率為負。「交接包」欄：樣本少（有效筆數少於 3）的月份不列代號，只在交接包給筆數；前月樣本少時，交接包不寫「較前月降」。', table(['客戶', '代號', '月份', '毛利率', '觸發規則', '交接包'],
+    report.flags.map((f) => { const v = handoffFlagView(report, f);
+      return [name(f.ubn), code(f.ubn), f.month, pct(f.margin), f.why.join('、'), v.listed ? `列出：${v.rules.join('；')}` : '只計筆數（當月或前月樣本少）']; }))));
 
   parts.push(block('逾期應收', '筆數以訂單計；收款日期空白或晚於基準日視為未收。', table(['客戶', '代號', '逾期訂單', '明細列', '逾期金額', '最長逾期天數'],
     [...report.overdue.values()].sort((a, b) => b.amount - a.amount).map((o) => [name(o.ubn), code(o.ubn), o.orders.size, o.lines, money(o.amount), o.maxDays]))));

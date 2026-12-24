@@ -7,7 +7,7 @@ import { parseCsv, parseDate, parseNumber, fmtDate } from '../js/parse.js';
 import { cleanRows } from '../js/clean.js';
 import { defaultCutoff, computeReport, buildEntities } from '../js/calc.js';
 import { buildPseudonyms } from '../js/pseudo.js';
-import { buildHandoffTables, collectRawValues, leakCheck, renderHandoff } from '../js/handoff.js';
+import { buildHandoffTables, collectRawValues, leakCheck, renderHandoff, showCell as show } from '../js/handoff.js';
 import { restoreText } from '../js/restore.js';
 import { COLUMNS } from '../js/config.js';
 
@@ -138,7 +138,7 @@ test('第 3 輪 V2 扣分：+1、+1、−1 退貨抵銷 → 有效筆數 1，屬
   assert.equal(r[2].hidden, '樣本少，不提供');
   assert.ok(!p.text.includes('100 元'));
 });
-test('聚焦 V2 反例：精確收入 + 毛利率推回單位成本 600 → 隱含值檢查隱藏', () => {
+test('聚焦 V2 反例：精確收入 + 毛利率推回單位成本 600 → 現在收入取整到千元，無法精確推回', () => {
   const p = pipeline(csv([
     row({ qty: 1, price: 850, cost: 600 }),
     // 單價用 41（不用 40）：收入 895 無法被整除成任何單價，確保這個測試走的是「隱含值檢查」而不是除法檢查
@@ -147,11 +147,8 @@ test('聚焦 V2 反例：精確收入 + 毛利率推回單位成本 600 → 隱�
   ]));
   const r = custRow(p, '11111111', '2026-10');
   assert.equal(r.meta.rev, 895);
-  assert.equal(r[2].hidden, '不提供（自檢）');
-  assert.equal(r[3].hidden, '不提供（自檢）');
-  assert.ok(p.lc.impliedHidden >= 1);
-  assert.ok(!p.text.includes('895 元'));
-  assert.equal(p.lc.moneyHidden, 0, '測試前提：不是被除法檢查先遮掉');
+  assert.ok(!p.text.includes('895 元'), '精確收入不得出現');
+  assert.equal(show(r[2]), '1,000 元', '只給千元近似值（推算成本誤差 ±500，無法還原 600）');
 });
 test('取整擋不住整千單價：逾期只有 1 列且單價 12,000 → 少於 3 列不給金額', () => {
   const p = pipeline(csv([row({ price: 12000, cost: 9000, due: '2026/10/31', paid: '' })]), '2026/11/30');
@@ -210,13 +207,13 @@ test('範例資料：交接包不含任何原始識別資訊、外洩自檢通�
 });
 
 // ---------------- 網站階段 V2 反例 ----------------
-test('網站 V2 門檻：合計 12,344.7 顯示成 12,345＝單價 → 必須遮掉', () => {
+test('網站 V2 門檻：合計 12,344.7 曾顯示成 12,345＝單價 → 現在取整到千元，不會出現單價原值', () => {
   // 3 列都是出貨（有效筆數 3，不會被小樣本規則先擋掉）：12,345 + 0.3 + 0.1 = 12,345.4 → 顯示 12,345
   const p = pipeline(csv([row({ date: '2026/09/05', price: 12345, cost: 10000 }), row({ date: '2026/09/06', price: 0.3, cost: 0.2 }), row({ date: '2026/09/07', price: 0.1, cost: 0.05 })]));
   const r = custRow(p, '11111111', '2026-09');
   assert.equal(r.meta.small, false, '測試前提：不是小樣本');
   assert.ok(!/(^|\D)12,345 元/.test(p.text), '交接包出現單價原值 12,345 元');
-  assert.equal(r[2].hidden, '不提供（自檢）');
+  assert.equal(show(r[2]), '12,000 元');
 });
 test('網站 V2 扣分：備註「延至 2026-09 補單」「折讓 0.0%」不會擋下整份交接包', () => {
   const p = pipeline(csv([row({ date: '2026/09/05', note: '延至 2026-09 補單' }), row({ date: '2026/09/06', note: '折讓 0.0%' }), row({ date: '2026/09/07' })]));
@@ -344,7 +341,7 @@ test('Claude.ai 實測：低於成本、逾期、毛利異常都有筆數合計�
   const p = pipeline(text);
   assert.match(p.text, /\n合計 \| 13\n/, '低於成本依客戶合計 13');
   assert.match(p.text, /\n合計 \| 13 \| 不提供合計\n/, '依業務員合計 13，不給虧損合計');
-  assert.match(p.text, /\n合計 \| — \| 11 筆\n/, '毛利異常 11 筆');
+  assert.match(p.text, /\n合計 \| — \| 列出 4 筆；另有 7 筆因當月或前月樣本少，不列代號，請在本機報表確認\n/, '毛利異常 11 筆：列出 4、樣本少 7');
   assert.match(p.text, /\n合計 \| \d+ \| 不提供合計 \| —\n/, '逾期合計只有訂單數');
 });
 
@@ -355,4 +352,133 @@ test('ChatGPT 實測：全公司逐月有「較前月（百分點）」欄，AI 
   assert.match(p.text, /\n2026-08 \| 1,340,000 元 \| 340,000 元 \| 25\.5% \| —\n/);
   assert.match(p.text, /\n2026-09 \| 1,410,000 元 \| 350,000 元 \| 24\.6% \| −0\.9\n/, '與顯示的毛利率相減一致');
   assert.match(p.text, /\n2026-11 \| 1,370,000 元 \| 320,000 元 \| 23\.6% \| \+1\.2\n/);
+});
+
+test('聚焦 V2：樣本少的月份不列異常代號、異常欄一律「—」；前月樣本少不寫「較前月降」', () => {
+  const text = fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8');
+  const p = pipeline(text);
+  const listed = p.tables[2].rows.filter((r) => r[0].t === 'code');
+  const cust = p.tables[1].rows;
+  const months = [...new Set(cust.map((r) => r[1].v))].sort();
+  for (const r of cust) if (r.meta.small) assert.equal(r[5].v, '—', r[0].v + ' ' + r[1].v);
+  for (const r of listed) {
+    const c = cust.find((x) => x[0].v === r[0].v && x[1].v === r[1].v);
+    assert.ok(!c.meta.small, '樣本少的月份不應列出：' + r[0].v + ' ' + r[1].v);
+    if (/較前月降/.test(r[2].v)) {
+      const prev = cust.find((x) => x[0].v === r[0].v && x[1].v === months[months.indexOf(r[1].v) - 1]);
+      assert.ok(prev && !prev.meta.small, '前月樣本少不應寫較前月降：' + r[0].v);
+    }
+  }
+  assert.ok(!/C0(07|12|29|32|33|35) \| 2026-\d\d \| (較前月|當月)/.test(p.text));
+  assert.match(p.text, /C005 \| 2026-11 \| 較前月降 ≥5 個百分點/);
+  assert.ok(!/毛利率為負/.test(p.text.split('===資料開始===')[1]), '範例資料中毛利率為負的都在樣本少月份，交接包資料區不應出現');
+});
+
+test('提示詞：代號原樣照抄、只描述現象不推測原因', () => {
+  const text = fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8');
+  const p = pipeline(text);
+  assert.match(p.text, /代號要原樣照抄/);
+  assert.match(p.text, /不推測原因；異常請寫成「需確認原因」/);
+});
+
+test('模擬評審：小檔全公司金額改取整到千元，不會出現「毛利 0 元、毛利率 16.7%」', () => {
+  const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
+  const rows = [1, 2, 3].map((i) => `2026/07/0${i},A00${i},K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P1,螺絲,10,個,${300 + i * 20},${280 - i * 5},${(300 + i * 20) * 10},2026/08/31,2026/07/20,`);
+  const p = pipeline([head, ...rows].join('\n'));
+  assert.match(p.text, /\[全公司逐月（金額四捨五入到千元）\]/);
+  assert.match(p.text, /2026-07 \| 10,000 元 \| 2,000 元 \| 20\.6% \| —/);
+});
+
+test('獨立盲測 B：外洩自檢只除以看得到、連得到同一代號的筆數（不再誤擋業務員虧損）', () => {
+  // 單價 403.4 存在；某業務員 7 筆虧損合計 4,034 ＝ 10 × 403.4，但交接包顯示 7 筆 → 讀者無法用 10 去除，不應隱藏
+  const tables = [{ title: 't', head: [], rows: [[{ t: 'code', v: 'S01' }, { t: 'count', v: 7 }, { t: 'money', v: 4034, exact: null }]] }];
+  leakCheck(tables, { texts: [], prices: [403.4] });
+  assert.equal(tables[0].rows[0][2].hidden, undefined);
+  // 同一代號在別表有 3 筆 → 2,811 ÷ 3 ＝ 937 仍要擋
+  const t2 = [{ title: 'a', head: [], rows: [[{ t: 'code', v: 'C010' }, { t: 'money', v: 2811, exact: null }]] },
+    { title: 'b', head: [], rows: [[{ t: 'code', v: 'C010' }, { t: 'count', v: 3 }]] }];
+  leakCheck(t2, { texts: [], prices: [937] });
+  assert.equal(t2[0].rows[0][1].hidden, '不提供（自檢）');
+});
+
+test('聚焦 V2 攻擊 B：讀者知道看得到金額的月份至少 3 筆，金額 ÷ 3 等於單價要擋', () => {
+  const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
+  const rows = [1, 2, 3].map((i) => `2026/07/0${i},A00${i},K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P1,螺絲,1,個,600,500,600,2026/08/31,2026/07/20,`);
+  const p = pipeline([head, ...rows].join('\n'));
+  assert.ok(!/1,800 元/.test(p.text), '精確收入 1,800（÷3＝單價 600）不得出現');
+  assert.match(p.text, /C001 \| 2026-07 \| 2,000 元 \|/, '只給千元近似值；2,000 ÷ 3 ＝ 666.7，推不回 600');
+  assert.match(p.text, /2026-07 \| [^|]+ \| 未滿 500 元 \| 16\.7%/, '極小檔毛利取整後為 0，改寫「未滿 500 元」，不顯示 0 元');
+});
+
+test('聚焦 V2 攻擊 A：只買一種料號的客戶，各月收入的最大公因數＝單價，要整個代號遮掉', () => {
+  const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
+  const qtys = { '07': [2, 3, 4], '08': [1, 2, 4], '09': [3, 3, 5], '10': [2, 2, 3] };
+  const rows = [];
+  let n = 0;
+  for (const [m, qs] of Object.entries(qtys)) qs.forEach((q, i) => rows.push(`2026/${m}/1${i},A${++n},K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P1,螺絲,${q},個,1237,1050,${q * 1237},2026/12/31,2026/12/01,`));
+  const p = pipeline([head, ...rows].join('\n'));
+  for (const v of ['11,133 元', '8,659 元', '13,607 元']) assert.ok(!p.text.includes(v), v + ' 不應顯示');
+  const shown = p.tables[1].rows.map((r) => Math.round(r[2].v));
+  assert.deepEqual(shown, [11000, 9000, 14000, 9000], '只給千元近似值，最大公因數只剩 1,000，推不回單價 1,237');
+});
+
+test('取整：一般規模（每月約 100 萬）維持萬元，不因門檻改成千元', () => {
+  const text = fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8');
+  assert.match(pipeline(text).text, /\[全公司逐月（金額四捨五入到萬元）\]/);
+});
+
+test('聚焦 V2：前月樣本少、本月「較前月降」不寫進交接包（否則透露被隱藏前月毛利率較高）', () => {
+  const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
+  const rows = ['2026/07/05,A1,K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P1,螺絲,10,個,1000,600,10000,2026/12/31,2026/12/01,'];
+  [1, 2, 3].forEach((i) => rows.push(`2026/08/0${i},B${i},K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P${i},螺絲,10,個,${1000 + i * 37},${830 + i * 31},${(1000 + i * 37) * 10},2026/12/31,2026/12/01,`));
+  const p = pipeline([head, ...rows].join('\n'));
+  assert.equal(p.report.flags.length, 1, '本機報表仍判定 08 月較前月降');
+  assert.ok(!/C001 \| 2026-08 \| 較前月降/.test(p.text));
+  assert.match(p.text, /另有 1 筆因當月或前月樣本少/);
+  const r = p.tables[1].rows.find((x) => x[1].v === '2026-08');
+  assert.equal(r[5].v, '—', '本機報表判定異常但交接包不列出 → 異常欄寫「—」，不寫「否」（V2 第 3 輪：會和本機報表矛盾）');
+});
+
+test('泛化：客戶月收入與業務員虧損一律是千元倍數或「未滿 500 元」（四份資料檔）', () => {
+  for (const f of ['../../data/erp-sample.csv', '../../verification/blind-independent/blindA.csv', '../../verification/blind-independent/blindB.csv', '../../deliverables/test/blind-seed7.csv']) {
+    let text; try { text = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); } catch { continue; }
+    const p = pipeline(text);
+    for (const tb of [p.tables[1], p.tables[5]]) for (const r of tb.rows) for (const c of r) {
+      if (c.hidden || (c.t !== 'money' && !(c.t === 'label' && /未滿/.test(c.v)))) continue;
+      if (c.t === 'money') assert.equal(Math.round(c.v) % 1000, 0, f + ' ' + tb.title + ' ' + show(c));
+    }
+    assert.match(p.text, /各客戶逐月（收入四捨五入到千元/);
+  }
+});
+
+test('V2 第 3 輪攻擊：三個月整批數量、兩種料號相減、單價低於 100、跨客戶同牌價、業務員虧損 → 交接包只有千元近似值', () => {
+  const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
+  const L = (m, d, code, name, ubn, rep, sku, q, price, cost) => `2026/${m}/${d},O${m}${d}${code}${sku},${code},${name},${ubn},王,02-1,a@b.example,虛構路,${rep},${sku},料,${q},個,${price},${cost},${q * price},2026/12/31,2026/12/01,`;
+  const rows = [];
+  [[143, '07'], [187, '08'], [221, '09']].forEach(([q, m]) => [0, 0, 0].forEach((_, i) => rows.push(L(m, 10 + i, 'K1', '測試甲', '12345675', '乙', 'P1', [40, 50, q - 90][i], 1237, 1050))));
+  [[7, '07'], [12, '08'], [19, '09']].forEach(([q, m]) => { rows.push(L(m, 11, 'K2', '測試丙', '23456789', '乙', 'PA', 100, 900, 700)); rows.push(L(m, 12, 'K2', '測試丙', '23456789', '乙', 'PA', 0 + 1, 900, 700)); rows.push(L(m, 13, 'K2', '測試丙', '23456789', '乙', 'PB', q, 1561, 1300)); });
+  ['07', '08', '09'].forEach((m) => [37, 41, 43].forEach((q, i) => rows.push(L(m, 14 + i, 'K3', '測試丁', '34567890', '戊', 'PC', q, 85, 70))));
+  ['甲業務', '乙業務', '丙業務'].forEach((rep, j) => [0, 1, 2].forEach((i) => rows.push(L('09', 20 + i, 'K4', '測試己', '45678901', rep, 'PD', [221, 187, 143][j] / 3 | 0, 500, 637))));
+  const p = pipeline([head, ...rows].join('\n'));
+  const g = (a, b) => (b ? g(b, a % b) : a);
+  const cust = p.tables[1].rows.filter((r) => !r[2].hidden && r[2].t === 'money').map((r) => Math.abs(Math.round(r[2].v)));
+  const loss = p.tables[5].rows.filter((r) => r[2] && !r[2].hidden && r[2].t === 'money').map((r) => Math.abs(Math.round(r[2].v)));
+  for (const v of [...cust, ...loss]) assert.equal(v % 1000, 0);
+  const G = [...cust, ...loss].filter((v) => v > 0).reduce(g);
+  assert.equal(G % 1000, 0, '最大公因數只剩千元倍數');
+  for (const price of [1237, 1561, 85, 137]) assert.ok([...cust, ...loss].every((v) => !(v > 0 && v % price === 0 && v < price * 20)), '不得留下可整除出單價 ' + price + ' 的金額');
+});
+
+test('取整後變 0 的金額寫「未滿 500 元」／「虧損未滿 500 元」，不寫 0 元', () => {
+  const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
+  const rows = [1, 2, 3].map((i) => `2026/07/0${i},A${i},K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P1,螺絲,1,個,100,130,100,2026/08/31,2026/07/20,`);
+  const p = pipeline([head, ...rows].join('\n'));
+  assert.match(p.text, /2026-07 \| 未滿 500 元 \| 虧損未滿 500 元 \| 不適用|2026-07 \| 未滿 500 元 \| 虧損未滿 500 元 \| -30\.0%/);
+  assert.match(p.text, /C001 \| 2026-07 \| 未滿 500 元 \|/);
+  assert.ok(!/(^|\| )0 元/m.test(p.text.split('===資料開始===')[1]));
+});
+
+test('提示詞第 4 條：提醒在本機報表確認「另有 N 筆」，不要猜是哪些客戶', () => {
+  const p = pipeline(fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8'));
+  assert.match(p.text, /4\. 資料寫「樣本少」代表交易筆數太少，不要據此下結論；毛利異常清單若寫「另有 N 筆因當月或前月樣本少」，只要提醒經理在本機報表確認，不要猜是哪些客戶。/);
 });
