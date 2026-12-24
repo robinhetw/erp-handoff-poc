@@ -46,12 +46,14 @@ export function computeReport(records, cutoff) {
   for (const r of inScope) {
     const k = monthKey(r.date);
     const lineCost = r.qty * r.cost;
-    total[k] = total[k] || { rev: 0, cost: 0 };
-    total[k].rev += r.amount; total[k].cost += lineCost;
+    // maxUnit：該月相關明細的最高單價／單位成本，交接包取整單位不小於它的位數（V2 第 5 輪：單價高於取整單位時，多月份區間交集能夾出單價）
+    const unit = Math.max(Math.abs(r.price || 0), Math.abs(r.cost || 0));
+    total[k] = total[k] || { rev: 0, cost: 0, maxUnit: 0 };
+    total[k].rev += r.amount; total[k].cost += lineCost; total[k].maxUnit = Math.max(total[k].maxUnit, unit);
     let e = byEntity.get(r.ubn);
     if (!e) { e = { ubn: r.ubn, m: {} }; byEntity.set(r.ubn, e); }
-    const c = e.m[k] || (e.m[k] = { rev: 0, cost: 0, shipLines: 0, returnLines: 0 });
-    c.rev += r.amount; c.cost += lineCost;
+    const c = e.m[k] || (e.m[k] = { rev: 0, cost: 0, shipLines: 0, returnLines: 0, maxUnit: 0 });
+    c.rev += r.amount; c.cost += lineCost; c.maxUnit = Math.max(c.maxUnit, unit);
     if (r.qty > 0) c.shipLines++; else if (r.qty < 0) c.returnLines++;
   }
   for (const k of Object.keys(total)) total[k].margin = marginOf(total[k].rev, total[k].cost);
@@ -90,8 +92,8 @@ export function computeReport(records, cutoff) {
     const days = Math.round((cutoff - r.due) / DAY);
     overdueLines.push({ rec: r, days });
     let o = overdue.get(r.ubn);
-    if (!o) { o = { ubn: r.ubn, orders: new Set(), lines: 0, amount: 0, maxDays: 0 }; overdue.set(r.ubn, o); }
-    o.orders.add(r.orderNo); o.lines++; o.amount += r.amount; o.maxDays = Math.max(o.maxDays, days);
+    if (!o) { o = { ubn: r.ubn, orders: new Set(), lines: 0, amount: 0, maxDays: 0, maxUnit: 0 }; overdue.set(r.ubn, o); }
+    o.orders.add(r.orderNo); o.lines++; o.amount += r.amount; o.maxDays = Math.max(o.maxDays, days); o.maxUnit = Math.max(o.maxUnit, Math.abs(r.price || 0));
   }
 
   // 低於成本：單價（含回推）< 單位成本；只看出貨列；以明細列計

@@ -207,13 +207,13 @@ test('範例資料：交接包不含任何原始識別資訊、外洩自檢通�
 });
 
 // ---------------- 網站階段 V2 反例 ----------------
-test('網站 V2 門檻：合計 12,344.7 曾顯示成 12,345＝單價 → 現在取整到千元，不會出現單價原值', () => {
+test('網站 V2 門檻：合計 12,344.7 曾顯示成 12,345＝單價 → 現在取整單位不小於單價位數（10 萬），不會出現單價原值', () => {
   // 3 列都是出貨（有效筆數 3，不會被小樣本規則先擋掉）：12,345 + 0.3 + 0.1 = 12,345.4 → 顯示 12,345
   const p = pipeline(csv([row({ date: '2026/09/05', price: 12345, cost: 10000 }), row({ date: '2026/09/06', price: 0.3, cost: 0.2 }), row({ date: '2026/09/07', price: 0.1, cost: 0.05 })]));
   const r = custRow(p, '11111111', '2026-09');
   assert.equal(r.meta.small, false, '測試前提：不是小樣本');
   assert.ok(!/(^|\D)12,345 元/.test(p.text), '交接包出現單價原值 12,345 元');
-  assert.equal(show(r[2]), '12,000 元');
+  assert.equal(show(r[2]), '未滿 50,000 元');
 });
 test('網站 V2 扣分：備註「延至 2026-09 補單」「折讓 0.0%」不會擋下整份交接包', () => {
   const p = pipeline(csv([row({ date: '2026/09/05', note: '延至 2026-09 補單' }), row({ date: '2026/09/06', note: '折讓 0.0%' }), row({ date: '2026/09/07' })]));
@@ -287,9 +287,10 @@ test('聚焦 V2-3 建議：格與格交界拼出原始值（地址 "1\\nC0"）�
 });
 
 // ---------------- 網站聚焦 V2 第 4 輪 ----------------
-test('聚焦 V2-4 扣分：逾期單價 1000、1000、1002 → 顯示 3,000 ÷ 3 ＝ 1,000 → 要遮', () => {
+test('聚焦 V2-4 扣分：逾期單價 1000、1000、1002 → 曾顯示 3,000 ÷ 3 ＝ 1,000；現在取整單位不小於單價位數（萬元）', () => {
   const p = pipeline(csv([1000, 1000, 1002].map((price) => row({ price, cost: 600, due: '2026/10/31', paid: '' }))), '2026/11/30');
-  assert.equal(p.tables[3].rows[0][2].hidden, '不提供（自檢）');
+  assert.equal(show(p.tables[3].rows[0][2]), '未滿 5,000 元');
+  assert.ok(!/3,000 元/.test(p.text));
 });
 
 // ---------------- 階段 3 盲測 V2 ----------------
@@ -385,7 +386,7 @@ test('模擬評審：小檔全公司金額改取整到千元，不會出現「�
   const head = '單據日期,訂單單號,客戶代號,客戶名稱,統一編號,聯絡人,聯絡電話,Email,送貨地址,業務員,品號,品名,數量,單位,單價,單位成本,未稅金額,帳款到期日,收款日期,備註';
   const rows = [1, 2, 3].map((i) => `2026/07/0${i},A00${i},K1,測試甲,12345675,王,02-1,a@b.example,虛構路,乙,P1,螺絲,10,個,${300 + i * 20},${280 - i * 5},${(300 + i * 20) * 10},2026/08/31,2026/07/20,`);
   const p = pipeline([head, ...rows].join('\n'));
-  assert.match(p.text, /\[全公司逐月（金額四捨五入到千元）\]/);
+  assert.match(p.text, /\[全公司逐月（金額四捨五入到千元，且不小於當月最高單價的位數）\]/);
   assert.match(p.text, /2026-07 \| 10,000 元 \| 2,000 元 \| 20\.6% \| —/);
 });
 
@@ -419,12 +420,12 @@ test('聚焦 V2 攻擊 A：只買一種料號的客戶，各月收入的最大�
   const p = pipeline([head, ...rows].join('\n'));
   for (const v of ['11,133 元', '8,659 元', '13,607 元']) assert.ok(!p.text.includes(v), v + ' 不應顯示');
   const shown = p.tables[1].rows.map((r) => Math.round(r[2].v));
-  assert.deepEqual(shown, [11000, 9000, 14000, 9000], '只給千元近似值，最大公因數只剩 1,000，推不回單價 1,237');
+  assert.deepEqual(shown, [10000, 10000, 10000, 10000], '單價 1,237 → 取整單位萬元，各月都只剩萬元近似值，推不回單價');
 });
 
 test('取整：一般規模（每月約 100 萬）維持萬元，不因門檻改成千元', () => {
   const text = fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8');
-  assert.match(pipeline(text).text, /\[全公司逐月（金額四捨五入到萬元）\]/);
+  assert.match(pipeline(text).text, /\[全公司逐月（金額四捨五入到萬元，且不小於當月最高單價的位數）\]/);
 });
 
 test('聚焦 V2：前月樣本少、本月「較前月降」不寫進交接包（否則透露被隱藏前月毛利率較高）', () => {
@@ -515,4 +516,53 @@ test('業務員虧損同樣取 2 位有效數字：虧損 123,456 元 → 120,00
   const r = p.tables[5].rows[0];
   assert.equal(Math.round(r[2].exact), 123456);
   assert.equal(show(r[2]), '120,000 元');
+});
+
+test('V2 第 5 輪攻擊（craftlow12）：單一料號 4,850、每月 7～20 件 → 取整單位萬元，4,000～6,000 每個整數單價都可行', () => {
+  const p = pipeline(fs.readFileSync(new URL('./fixtures/craftlow12.csv', import.meta.url), 'utf8'));
+  const rows = p.tables[1].rows.filter((r) => r[2].t === 'money' && !r[2].hidden && Math.abs(r[2].exact) > 30000 && r.meta.margin > 0.17 && r.meta.margin < 0.19);
+  assert.ok(rows.length >= 10, '測試前提：目標客戶有 10 個月以上收入');
+  const revs = rows.map((r) => Math.round(r[2].v));
+  for (const v of revs) assert.equal(v % 10000, 0, '收入只給到萬元：' + v);
+  let feasible = 0;
+  for (let price = 4000; price <= 6000; price++) if (revs.every((v) => { const q = Math.round(v / price); return Math.abs(q * price - v) <= 5000 || v < price; })) feasible++;
+  assert.ok(feasible > 1900, '交集仍幾乎涵蓋全部候選：' + feasible);
+});
+
+test('業務員低於成本少於 3 列 → 虧損不給金額', () => {
+  const p = pipeline(csv([row({ date: '2026/08/01', qty: 10, price: 500, cost: 600 }), row({ date: '2026/08/02', qty: 10, price: 500, cost: 600 }), row({ date: '2026/08/03' })]));
+  const r = p.tables[5].rows[0];
+  assert.equal(r[1].v, 2);
+  assert.equal(r[2].hidden, '樣本少，不提供');
+});
+
+test('取整單位用絕對值：負 1,234,567 → 單位 100,000（不是千元）', async () => {
+  const { sigUnit, priceFloor } = await import('../js/handoff.js');
+  assert.equal(sigUnit(-1234567), 100000);
+  assert.equal(sigUnit(97500), 1000);
+  assert.equal(priceFloor(717), 1000);
+  assert.equal(priceFloor(4850), 10000);
+  assert.equal(priceFloor(0), 0);
+});
+
+test('全公司收入為負且取整後為 0 → 寫「負值，未滿」', () => {
+  const p = pipeline(csv([row({ date: '2026/08/01', qty: 1, price: 100, cost: 60 }), row({ date: '2026/08/02', qty: -1, price: 350, cost: 60 })]));
+  assert.match(p.text, /2026-08 \| 負值，未滿 500 元 \|/);
+});
+
+test('逾期金額：3 列共 123,456 元（單價低於千元）→ 123,000 元，不是 2 位有效數字；依天數排序', () => {
+  const p = pipeline(csv([
+    row({ qty: 200, price: 205.76, due: '2026/10/31', paid: '' }), row({ qty: 200, price: 205.76, due: '2026/10/31', paid: '' }), row({ qty: 200, price: 205.76, due: '2026/10/31', paid: '' }),
+    row({ ubn: '22222222', name: '測試乙公司', price: 900, qty: 900, due: '2026/11/20', paid: '' }), row({ ubn: '22222222', name: '測試乙公司', price: 900, qty: 900, due: '2026/11/20', paid: '' }), row({ ubn: '22222222', name: '測試乙公司', price: 900, qty: 900, due: '2026/11/20', paid: '' }),
+  ]), '2026/11/30');
+  const od = p.tables[3].rows;
+  assert.equal(show(od[0][2]), '123,000 元');
+  assert.ok(od[0][3].v > od[1][3].v, '天數多的排前面（即使金額較小）');
+});
+
+test('業務員虧損：單位虧損 1,637 元（高於千元）→ 取整單位萬元，34,377 → 30,000 元', () => {
+  const p = pipeline(csv([1, 2, 3].map((i) => row({ date: `2026/08/0${i}`, qty: 7, price: 500, cost: 2137 }))));
+  const r = p.tables[5].rows[0];
+  assert.equal(Math.round(r[2].exact), 34377);
+  assert.equal(show(r[2]), '30,000 元');
 });

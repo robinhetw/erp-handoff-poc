@@ -14,8 +14,11 @@ const roundedMoney = (v, unit, neg = '虧損') => (v !== 0 && roundTo(v, unit) =
   ? C.label(`${v > 0 ? '' : neg}未滿 ${(unit / 2).toLocaleString('en-US')} 元`) : C.money(roundTo(v, unit), v));
 // 客戶月收入、業務員虧損：保留約 2 位有效數字、最少千元（1,145,000 → 1,100,000；97,500 → 98,000）。
 // 只取整到千元時，單一料號＋多個月份可以把各月區間取交集推回精確單價（V2 第 4 輪）；有效位數固定後區間隨金額變寬，交集推不回去。
-const sigUnit = (v) => Math.max(RULES.custRound, 10 ** (Math.floor(Math.log10(Math.max(Math.abs(v), 1))) - 1));
-const sigMoney = (v, neg) => roundedMoney(v, sigUnit(v), neg);
+export const sigUnit = (v) => Math.max(RULES.custRound, 10 ** (Math.floor(Math.log10(Math.max(Math.abs(v), 1))) - 1));
+// 取整單位再不小於「相關明細最高單價」往上取的 10 的次方（V2 第 5 輪）：每格代表的區間寬度 ≥ 任何單價，區間裡一定有每個單價的倍數，
+// 「多月份區間交集」「總額減其他客戶」都夾不出單價。四份資料檔最高單價 717 元 → 單位仍是千元，不受影響。
+export const priceFloor = (maxUnit) => (maxUnit > 0 ? 10 ** Math.ceil(Math.log10(maxUnit)) : 0);
+const sigMoney = (v, neg, maxUnit = 0) => roundedMoney(v, Math.max(sigUnit(v), priceFloor(maxUnit)), neg);
 
 // 儲存格型別：code（代號）、month、money（元）、pct、pp、count、days、flag、label（固定文字）
 const C = {
@@ -76,9 +79,9 @@ export function buildHandoffTables(report, pseudo, pendingList) {
   // 不再往下到百元：差值保護（總額 − 其他客戶）會變太弱。千元仍變 0 的極小檔，該格改寫「未滿 500 元」。
   const zeroes = (unit) => months.some((k) => [total[k].rev, total[k].rev - total[k].cost].some((v) => v !== 0 && roundTo(v, unit) === 0));
   const totalUnit = zeroes(RULES.totalRound) ? RULES.totalRoundSmall : RULES.totalRound;
-  const totalMoney = (v, neg) => roundedMoney(v, totalUnit, neg);
+  const totalMoney = (v, neg, maxUnit = 0) => roundedMoney(v, Math.max(totalUnit, priceFloor(maxUnit)), neg);
   tables.push({
-    title: `全公司逐月（金額四捨五入到${totalUnit === 10000 ? '萬' : '千'}元）`,
+    title: `全公司逐月（金額四捨五入到${totalUnit === 10000 ? '萬' : '千'}元，且不小於當月最高單價的位數）`,
     head: ['月份', '收入', '毛利', '毛利率', '較前月（百分點）'],
     // 較前月：只是比率差、不涉及金額；給 AI 現成數字，避免它自行相減（ChatGPT 實測時自行算出「提升 1.2 個百分點」）
     rows: months.map((k, i) => {
@@ -87,7 +90,7 @@ export function buildHandoffTables(report, pseudo, pendingList) {
       // 用顯示到小數一位的毛利率相減，讓讀者自己驗算得到同一個數字（25.5% → 24.6% 顯示 −0.9，不會出現 −0.8）
       const r1 = (m) => Math.round(m * 1000) / 10;
       const pp = prev && t.margin !== null && prev.margin !== null ? r1(t.margin) - r1(prev.margin) : null;
-      return [C.month(k), totalMoney(t.rev, '負值，'), totalMoney(t.rev - t.cost), C.pct(t.margin), C.pp(pp)];
+      return [C.month(k), totalMoney(t.rev, '負值，', t.maxUnit), totalMoney(t.rev - t.cost, '虧損', t.maxUnit), C.pct(t.margin), C.pp(pp)];
     }),
   });
 
@@ -100,7 +103,7 @@ export function buildHandoffTables(report, pseudo, pendingList) {
       const small = isSmall(c);
       const prevSmall = i === 0 || isSmall(e.m[months[i - 1]]);
       // 客戶月收入泛化（2 位有效數字、最少千元）：精確金額會被「各月最大公因數」「月份相減」反推出單價（聚焦 V2 第 2、3 輪），只取整到千元又被「多月份區間交集」推回（第 4 輪）
-      const rev = sigMoney(c.rev, '負值，');
+      const rev = sigMoney(c.rev, '負值，', c.maxUnit);
       const mg = C.pct(c.margin);
       if (small) { rev.hidden = HIDE; mg.hidden = HIDE; }
       const pp = C.pp(small || prevSmall ? null : c.changePp);
@@ -110,7 +113,7 @@ export function buildHandoffTables(report, pseudo, pendingList) {
       custRows.push(row);
     });
   }
-  tables.push({ title: '各客戶逐月（收入取 2 位有效數字、最少到千元；樣本少＝有效筆數少於 3）', head: ['客戶代號', '月份', '收入', '毛利率', '較前月（百分點）', '毛利異常'], rows: custRows });
+  tables.push({ title: '各客戶逐月（收入取 2 位有效數字、最少到千元，且不小於當月最高單價的位數；樣本少＝有效筆數少於 3）', head: ['客戶代號', '月份', '收入', '毛利率', '較前月（百分點）', '毛利異常'], rows: custRows });
 
   tables.push({
     title: '毛利異常清單',
@@ -121,10 +124,11 @@ export function buildHandoffTables(report, pseudo, pendingList) {
   });
 
   tables.push({
-    title: '逾期清單（筆數以訂單計；金額四捨五入到千元）',
+    title: '逾期清單（依最長逾期天數排序；筆數以訂單計；金額四捨五入到千元，且不小於最高單價的位數）',
     head: ['客戶代號', '逾期筆數（訂單）', '逾期金額', '最長逾期天數'],
-    rows: [...overdue.values()].sort((a, b) => b.amount - a.amount).map((o) => {
-      const amt = C.money(roundTo(o.amount, RULES.overdueRound), o.amount);
+    // 依天數排序（V2 第 5 輪：依金額排序時，被隱藏的金額會被上下兩列夾出範圍）
+    rows: [...overdue.values()].sort((a, b) => b.maxDays - a.maxDays || code(a.ubn).localeCompare(code(b.ubn))).map((o) => {
+      const amt = roundedMoney(o.amount, Math.max(RULES.overdueRound, priceFloor(o.maxUnit)));
       if (o.lines < RULES.minSample) amt.hidden = HIDE;
       return [C.code(code(o.ubn)), C.count(o.orders.size), amt, C.days(o.maxDays)];
     }),
@@ -134,8 +138,8 @@ export function buildHandoffTables(report, pseudo, pendingList) {
   const bcRep = new Map();
   for (const b of belowCost) {
     bcCust.set(b.rec.ubn, (bcCust.get(b.rec.ubn) || 0) + 1);
-    const r = bcRep.get(b.rec.rep) || { n: 0, loss: 0 };
-    r.n++; r.loss += b.loss; bcRep.set(b.rec.rep, r);
+    const r = bcRep.get(b.rec.rep) || { n: 0, loss: 0, maxUnit: 0 };
+    r.n++; r.loss += b.loss; r.maxUnit = Math.max(r.maxUnit, b.rec.cost - b.rec.price); bcRep.set(b.rec.rep, r);
   }
   tables.push({
     title: '低於成本出貨：依客戶（只給筆數，以明細列計）',
@@ -143,10 +147,10 @@ export function buildHandoffTables(report, pseudo, pendingList) {
     rows: [...bcCust.entries()].sort((a, b) => b[1] - a[1] || code(a[0]).localeCompare(code(b[0]))).map(([u, n]) => [C.code(code(u)), C.count(n)]),
   });
   tables.push({
-    title: '低於成本出貨：依業務員（虧損合計＝數量×(單位成本−單價)，取 2 位有效數字、最少到千元）',
+    title: '低於成本出貨：依業務員（虧損合計＝數量×(單位成本−單價)，取 2 位有效數字、最少到千元，且不小於最高單位虧損的位數）',
     head: ['業務代號', '筆數', '虧損合計'],
     rows: [...bcRep.entries()].sort((a, b) => b[1].loss - a[1].loss).map(([rep, r]) => {
-      const loss = sigMoney(r.loss); // 同理泛化（V2 第 3 輪：三個業務員虧損的最大公因數＝單位虧損）
+      const loss = sigMoney(r.loss, '虧損', r.maxUnit); // 同理泛化（V2 第 3 輪：三個業務員虧損的最大公因數＝單位虧損）
       if (r.n < RULES.minSample) loss.hidden = HIDE;
       return [C.code(pseudo.repByName.get(rep)), C.count(r.n), loss];
     }),
