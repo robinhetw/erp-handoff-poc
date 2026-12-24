@@ -155,7 +155,7 @@ function refresh() {
     $('handoff').value = renderHandoff(tables, report);
     $('copy').disabled = false;
     lm.className = 'msg ok';
-    const fixes = lc.moneyHidden + lc.impliedHidden;
+    const fixes = lc.moneyHidden;
     lm.textContent = `✅ 外洩自檢通過：交接包資料區沒有任何原始名稱、統編、聯絡資訊或品名。${fixes ? `另有 ${fixes} 格金額剛好等於或可推回某個單價／成本，已改為「不提供（自檢）」。` : ''}`;
   }
   $('copy-msg').textContent = '';

@@ -21,4 +21,4 @@
   我的旗標 55555920|2026-08 較前月下滑 11.82pp POC 有
   我的旗標 56188816|2026-08 較前月下滑 12.61pp POC 有
   我的旗標 75691860|2026-08 較前月下滑 24.97pp POC 有
-外洩自檢 {"blocked":false,"textHits":0,"moneyHidden":0,"impliedHidden":0}
+外洩自檢 {"blocked":false,"textHits":0,"moneyHidden":0}

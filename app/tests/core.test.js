@@ -439,15 +439,15 @@ test('聚焦 V2：前月樣本少、本月「較前月降」不寫進交接包�
   assert.equal(r[5].v, '—', '本機報表判定異常但交接包不列出 → 異常欄寫「—」，不寫「否」（V2 第 3 輪：會和本機報表矛盾）');
 });
 
-test('泛化：客戶月收入與業務員虧損一律是千元倍數或「未滿 500 元」（四份資料檔）', () => {
+test('泛化：客戶月收入與業務員虧損一律是 2 位有效數字（最少千元）或「未滿 500 元」（四份資料檔）', () => {
   for (const f of ['../../data/erp-sample.csv', '../../verification/blind-independent/blindA.csv', '../../verification/blind-independent/blindB.csv', '../../deliverables/test/blind-seed7.csv']) {
     let text; try { text = fs.readFileSync(new URL(f, import.meta.url), 'utf8'); } catch { continue; }
     const p = pipeline(text);
     for (const tb of [p.tables[1], p.tables[5]]) for (const r of tb.rows) for (const c of r) {
       if (c.hidden || (c.t !== 'money' && !(c.t === 'label' && /未滿/.test(c.v)))) continue;
-      if (c.t === 'money') assert.equal(Math.round(c.v) % 1000, 0, f + ' ' + tb.title + ' ' + show(c));
+      if (c.t === 'money') { const a = Math.abs(Math.round(c.v)); assert.equal(a % Math.max(1000, 10 ** (Math.floor(Math.log10(a)) - 1)), 0, f + ' ' + tb.title + ' ' + show(c)); }
     }
-    assert.match(p.text, /各客戶逐月（收入四捨五入到千元/);
+    assert.match(p.text, /各客戶逐月（收入取 2 位有效數字、最少到千元/);
   }
 });
 
@@ -481,4 +481,38 @@ test('取整後變 0 的金額寫「未滿 500 元」／「虧損未滿 500 元�
 test('提示詞第 4 條：提醒在本機報表確認「另有 N 筆」，不要猜是哪些客戶', () => {
   const p = pipeline(fs.readFileSync(new URL('../../data/erp-sample.csv', import.meta.url), 'utf8'));
   assert.match(p.text, /4\. 資料寫「樣本少」代表交易筆數太少，不要據此下結論；毛利異常清單若寫「另有 N 筆因當月或前月樣本少」，只要提醒經理在本機報表確認，不要猜是哪些客戶。/);
+});
+
+// V2 第 4 輪：只取整到千元時，單一料號＋6 個月以上，把各月可行單價取交集、取最大值，可推回精確單價 4,850
+function maxFeasiblePrice(text, code) {
+  const revs = [...text.matchAll(new RegExp(`^${code} \\| \\d{4}-\\d{2} \\| ([\\d,]+) 元`, 'gm'))].map((m) => Number(m[1].replace(/,/g, '')));
+  const unitOf = (r) => Math.max(1000, 10 ** (Math.floor(Math.log10(r)) - 1));
+  let best = null;
+  for (let p = 100; p <= 30000; p++) {
+    if (revs.every((r) => { const h = unitOf(r) / 2; const q = Math.round(r / p); return q >= 1 && Math.abs(q * p - r) <= h; })) best = p;
+  }
+  return { revs, best };
+}
+for (const f of ['craft6', 'craft12']) {
+  test(`V2 第 4 輪攻擊（${f}）：多月份取整區間交集推不回單價 4,850`, () => {
+    const p = pipeline(fs.readFileSync(new URL(`./fixtures/${f}.csv`, import.meta.url), 'utf8'));
+    const code = p.tables[1].rows.find((r) => r[2].t === 'money' && r[2].v > 500000)[0].v;
+    const { revs, best } = maxFeasiblePrice(p.text, code);
+    assert.ok(revs.length >= 6, '測試前提：目標客戶有 6 個月以上收入');
+    assert.notEqual(best, 4850, '最大可行單價不得等於真實單價');
+    for (const r of revs) assert.equal(r % 10000, 0, '百萬級收入只給到萬元：' + r);
+  });
+}
+
+test('負收入（淨退貨）取整後為 0 → 寫「負值，未滿 500 元」，不寫「虧損」', () => {
+  const p = pipeline(csv([row({ date: '2026/08/01', price: 100, cost: 60 }), row({ date: '2026/08/02', price: 100, cost: 60 }), row({ date: '2026/08/03', price: 100, cost: 60 }), row({ date: '2026/08/04', price: 100, cost: 60 }), row({ date: '2026/08/05', qty: -1, price: 650, cost: 60 })]));
+  assert.match(p.text, /C001 \| 2026-08 \| 負值，未滿 500 元 \|/);
+  assert.ok(!/C001 \| 2026-08 \| 虧損未滿/.test(p.text));
+});
+
+test('業務員虧損同樣取 2 位有效數字：虧損 123,456 元 → 120,000 元', () => {
+  const p = pipeline(csv([row({ date: '2026/08/01', qty: 100, price: 500, cost: 911.52 }), row({ date: '2026/08/02', qty: 100, price: 500, cost: 911.52 }), row({ date: '2026/08/03', qty: 100, price: 500, cost: 911.52 })]));
+  const r = p.tables[5].rows[0];
+  assert.equal(Math.round(r[2].exact), 123456);
+  assert.equal(show(r[2]), '120,000 元');
 });
